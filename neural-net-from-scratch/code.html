@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Copyright 2026 Eloi Egea (https://github.com/TheEgea). PolyForm Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
+<title>Neural net from scratch: Browse the code</title>
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("pg-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--bg:#e9eefb;--card:#fff;--ink:#141b3c;--soft:#4f5a85;--line:#cdd6f0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1230;--card:#171e45;--ink:#f0f2ff;--soft:#a9b2dc;--line:#2c366c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1230;--card:#171e45;--ink:#f0f2ff;--soft:#a9b2dc;--line:#2c366c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 ui-rounded,"SF Pro Rounded","Avenir Next",Nunito,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 20px 56px}
+.tools{display:flex;justify-content:flex-end;gap:8px}
+button,.btn{font:inherit;font-size:.9rem;font-weight:700;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:6px 16px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid #ff9f1c;outline-offset:3px}
+h1{font-size:clamp(2.8rem,10vw,6.5rem);line-height:.95;letter-spacing:-.045em;font-weight:900;margin:34px 0 14px;text-wrap:balance}
+.lead{color:var(--soft);font-size:1.15rem;max-width:58ch;margin:0 0 36px}
+.grid{display:flex;flex-wrap:wrap;gap:22px}
+.card{flex:1 1 300px;display:flex;flex-direction:column;background:var(--card);border-radius:26px;overflow:hidden;text-decoration:none;color:inherit;border:2px solid transparent}
+.card:first-child{flex-basis:640px}
+.card:hover{border-color:var(--c)}
+.card:hover svg{transform:scale(1.05)}
+.art{background:var(--c);height:210px;overflow:hidden;flex:none}
+.art svg{display:block;width:100%;height:100%;transition:transform .25s}
+.card div+div{padding:16px 22px 22px}
+.card h2{margin:0 0 6px;font-size:1.45rem;letter-spacing:-.02em;line-height:1.2}
+.card p{margin:0;color:var(--soft);font-size:.98rem}
+footer{margin-top:36px;color:var(--soft);font-size:.92rem}
+footer a,article a{color:inherit}
+article.doc{overflow-wrap:break-word}
+article.doc h2{font-size:1.8rem;line-height:1.15;margin:36px 0 12px}
+article.doc img{max-width:100%;width:auto;margin:12px 0}
+pre{overflow-x:auto;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:.82rem;line-height:1.45}
+pre.out{border-style:dashed}
+code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.92em}
+.scroll{overflow-x:auto}
+td{border:1px solid var(--line);padding:4px 10px}
+summary{cursor:pointer;font-weight:700}
+article{max-width:760px}
+article h1{font-size:clamp(2.2rem,7vw,3.8rem);line-height:1.02}
+article img{display:block;width:100%;height:auto;border-radius:14px;background:#fff;margin:0 0 24px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+@media (prefers-reduced-motion:reduce){.art svg{transition:none}.card:hover svg{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="tools"><a class="btn" href="index.html" data-t="up" style="margin-right:auto">← Neural net from scratch</a><button type="button" id="en" lang="en">EN</button><button type="button" id="es" lang="es">ES</button><button type="button" id="theme">&#9680;</button></div>
+<article class="doc"><h2>lab.py</h2><pre><code>&quot;&quot;&quot;Datos, comprobaciones y dibujos del cuaderno de retos. Aquí no están las respuestas.&quot;&quot;&quot;
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.animation import FuncAnimation
+
+
+# ---------- datos y pesos ----------
+def lunas(n=400, ruido=0.12, semilla=42):
+    rng = np.random.default_rng(semilla)
+    t = np.linspace(0, np.pi, n // 2)
+    X = np.vstack([np.column_stack([np.cos(t), np.sin(t)]),
+                   np.column_stack([1 - np.cos(t), 0.5 - np.sin(t)])])
+    return X + rng.normal(0, ruido, X.shape), np.repeat([0.0, 1.0], n // 2)[:, None]
+
+
+def espirales(n=400, ruido=0.02, semilla=42):
+    rng = np.random.default_rng(semilla)
+    r = np.linspace(0.1, 1, n // 2)
+    t = r * 3 * np.pi
+    brazo = np.column_stack([r * np.cos(t), r * np.sin(t)])
+    X = np.vstack([brazo, -brazo])
+    return X + rng.normal(0, ruido, X.shape), np.repeat([0.0, 1.0], n // 2)[:, None]
+
+
+def pesos(capas, semilla=42):
+    &quot;&quot;&quot;Lista de (W, b), una por capa. `capas` es, por ejemplo, [2, 16, 16, 1].&quot;&quot;&quot;
+    rng = np.random.default_rng(semilla)
+    return [(rng.normal(0, np.sqrt(1 / a), (a, b)), np.zeros((1, b)))
+            for a, b in zip(capas[:-1], capas[1:])]
+
+
+def acierto(params, X, y, forward):
+    return float(np.mean((forward(params, X)[-1] &gt; 0) == y))
+
+
+# ---------- comprobaciones ----------
+def _comprueba(nombre, prueba):
+    try:
+        fallo = prueba()
+    except NotImplementedError:
+        fallo = &quot;todavía está sin hacer.&quot;
+    except Exception as e:
+        fallo = f&quot;ha dado un error: {type(e).__name__}: {e}&quot;
+    print(f&quot;❌ {nombre}: {fallo}&quot; if fallo else f&quot;✅ {nombre}: correcto&quot;)
+    return not fallo
+
+
+_P = [(np.array([[0.5, -0.3], [0.2, 0.8]]), np.array([[0.1, -0.2]])),
+      (np.array([[1.0], [-1.5]]), np.array([[0.3]]))]
+_X = np.array([[1.0, 2.0], [-1.0, 0.5], [0.0, 0.0]])
+
+
+def comprueba_forward(forward):
+    def prueba():
+        acts = forward(_P, _X)
+        if len(acts) != 3:
+            return f&quot;tiene que devolver 3 elementos (X, capa oculta, salida) y devuelve {len(acts)}.&quot;
+        for i, (a, forma) in enumerate(zip(acts, [(3, 2), (3, 2), (3, 1)])):
+            if np.shape(a) != forma:
+                return f&quot;el elemento {i} tiene forma {np.shape(a)} y debería ser {forma}.&quot;
+        if not np.allclose(acts[1][0], [0.76159416, 0.80049902], atol=1e-6):
+            return &quot;la capa oculta no da lo esperado. ¿Orden de la multiplicación, b y tanh?&quot;
+        if not np.allclose(acts[2].ravel(), [-0.13915438, -0.68448835, 0.69573097], atol=1e-6):
+            return &quot;la salida no da lo esperado. La última capa va sin tanh ni sigmoide.&quot;
+    return _comprueba(&quot;forward&quot;, prueba)
+
+
+def comprueba_loss(loss):
+    def prueba():
+        z, y = np.array([[0.0], [2.0], [-3.0]]), np.array([[1.0], [1.0], [0.0]])
+        valor = loss(z, y)
+        if np.shape(valor) != ():
+            return f&quot;tiene que devolver un solo número, no algo de forma {np.shape(valor)}.&quot;
+        if not np.isclose(valor, 0.28954, atol=1e-4):
+            return f&quot;da {valor:.5f} en el ejemplo y no es lo esperado. ¿Es la media? ¿z es el logit?&quot;
+        with np.errstate(all=&quot;ignore&quot;):
+            extremo = loss(np.array([[1000.0]]), np.array([[0.0]]))
+        if not np.isclose(extremo, 1000):
+            return f&quot;con z=1000 da {extremo} en vez de 1000: se desborda. Mira np.logaddexp.&quot;
+    return _comprueba(&quot;loss&quot;, prueba)
+
+
+def comprueba_backward(backward, forward, loss, capas=(2, 4, 3, 1)):
+    def prueba():
+        X, y = lunas(20)
+        params = pesos(list(capas), semilla=1)
+        grads = backward(params, forward(params, X), y)
+        if len(grads) != len(params):
+            return f&quot;tiene que devolver {len(params)} pares (dW, db) y devuelve {len(grads)}.&quot;
+        eps = 1e-6
+        for capa, par in enumerate(params):
+            for k, nombre in enumerate((&quot;dW&quot;, &quot;db&quot;)):
+                if np.shape(grads[capa][k]) != par[k].shape:
+                    return f&quot;{nombre} de la capa {capa + 1} tiene forma {np.shape(grads[capa][k])} y debería ser {par[k].shape}.&quot;
+                numerico = np.zeros_like(par[k])
+                for i in np.ndindex(par[k].shape):
+                    original = par[k][i]
+                    par[k][i] = original + eps
+                    arriba = loss(forward(params, X)[-1], y)
+                    par[k][i] = original - eps
+                    abajo = loss(forward(params, X)[-1], y)
+                    par[k][i] = original
+                    numerico[i] = (arriba - abajo) / (2 * eps)
+                if not np.allclose(grads[capa][k], numerico, rtol=1e-4, atol=1e-7):
+                    razon = np.median(np.abs(grads[capa][k]) / (np.abs(numerico) + 1e-12))
+                    extra = &quot; Sale 20 veces más grande: falta dividir entre el número de ejemplos.&quot; if np.isclose(razon, 20, rtol=.05) else &quot;&quot;
+                    return f&quot;{nombre} de la capa {capa + 1} no coincide con la derivada numérica.{extra}&quot;
+    return _comprueba(&quot;backward&quot;, prueba)
+
+
+def comprueba_train(train, forward, backward, loss):
+    def prueba():
+        X, y = lunas(40)
+        params = pesos([2, 4, 1], semilla=2)
+        copia = [(W.copy(), b.copy()) for W, b in params]
+        historia = train(params, X, y, 0.1, 5, forward, backward)
+        if len(historia) != 6:
+            return f&quot;con 5 épocas la historia tiene que tener 6 elementos (el inicial y 5) y tiene {len(historia)}.&quot;
+        if any(not np.array_equal(a, b) for p, q in zip(params, copia) for a, b in zip(p, q)):
+            return &quot;has modificado los params de entrada. Crea arrays nuevos en vez de usar -=.&quot;
+        if any(not np.array_equal(a, b) for p, q in zip(historia[0], copia) for a, b in zip(p, q)):
+            return &quot;el primer elemento de la historia tiene que ser el punto de partida.&quot;
+        esperado = params[0][0] - 0.1 * backward(params, forward(params, X), y)[0][0]
+        if not np.allclose(historia[1][0][0], esperado):
+            return &quot;el primer paso no es peso - lr * gradiente.&quot;
+        if not loss(forward(historia[-1], X)[-1], y) &lt; loss(forward(params, X)[-1], y):
+            return &quot;la pérdida no baja.&quot;
+    return _comprueba(&quot;train&quot;, prueba)
+
+
+def comprueba_espirales(capas, train, forward, backward):
+    def prueba():
+        if not capas:
+            return &quot;todavía está sin hacer.&quot;
+        if capas[0] != 2 or capas[-1] != 1:
+            return &quot;la primera capa tiene que ser 2 (x, y) y la última 1.&quot;
+        X, y = espirales()
+        conseguido = acierto(train(pesos(capas), X, y, 0.3, 8000, forward, backward)[-1], X, y, forward)
+        if not conseguido &gt;= 0.97:
+            return f&quot;acierta el {conseguido:.0%} y hace falta un 97 %. Prueba con otra forma.&quot;
+    return _comprueba(&quot;espirales&quot;, prueba)
+
+
+# ---------- dibujos ----------
+def _rejilla(X, n=150):
+    gx, gy = np.meshgrid(np.linspace(X[:, 0].min() - .3, X[:, 0].max() + .3, n),
+                         np.linspace(X[:, 1].min() - .3, X[:, 1].max() + .3, n))
+    return gx, gy, np.c_[gx.ravel(), gy.ravel()]
+
+
+def frontera(params, X, y, forward, titulo=&quot;&quot;, ax=None):
+    ax = ax or plt.subplots(figsize=(5, 4))[1]
+    gx, gy, puntos = _rejilla(X)
+    ax.contourf(gx, gy, forward(params, puntos)[-1].reshape(gx.shape) &gt; 0, cmap=&quot;RdYlBu_r&quot;, alpha=.6)
+    ax.scatter(*X.T, c=y.ravel(), cmap=&quot;RdYlBu_r&quot;, edgecolors=&quot;k&quot;, s=18)
+    ax.set_title(titulo)
+    return ax
+
+
+def curvas(historias, X, y, forward, loss):
+    &quot;&quot;&quot;Una curva de pérdida por cada entrada {etiqueta: historia}.&quot;&quot;&quot;
+    ax = plt.subplots(figsize=(7, 4))[1]
+    for etiqueta, historia in historias.items():
+        ax.plot([loss(forward(p, X)[-1], y) for p in historia], label=etiqueta)
+    ax.set(xlabel=&quot;época&quot;, ylabel=&quot;pérdida&quot;, yscale=&quot;log&quot;)
+    ax.legend()
+
+
+def _plano(w):
+    return np.concatenate([a.ravel() for par in w for a in par])
+
+
+def _desplano(v, molde):
+    salida, i = [], 0
+    for par in molde:
+        nuevo = []
+        for a in par:
+            nuevo.append(v[i:i + a.size].reshape(a.shape))
+            i += a.size
+        salida.append(tuple(nuevo))
+    return salida
+
+
+def pelicula(historia, X, y, forward, loss, fichero=&quot;entrenamiento.gif&quot;, fotogramas=60):
+    &quot;&quot;&quot;La frontera doblándose y, al lado, el punto bajando por el paisaje de pérdida.&quot;&quot;&quot;
+    molde = historia[-1]
+    camino = np.array([_plano(p) for p in historia])
+    _, s, Vt = np.linalg.svd(camino - camino.mean(0), full_matrices=False)
+    d = Vt[:2]
+    c = (camino - camino[-1]) @ d.T
+
+    def altura(coord):
+        return np.log10(loss(forward(_desplano(camino[-1] + coord @ d, molde), X)[-1], y) + 1e-12)
+
+    margen = .15 * np.ptp(c, axis=0)
+    a, b = (np.linspace(c[:, k].min() - margen[k], c[:, k].max() + margen[k], 35) for k in (0, 1))
+    A, B = np.meshgrid(a, b)
+    Z = np.array([[altura(np.array([i, j])) for i in a] for j in b])
+    # Más fotogramas al principio, que es cuando más cambia.
+    pasos = np.unique((np.linspace(0, 1, fotogramas)**2.5 * (len(historia) - 1)).round().astype(int))
+    z = np.array([altura(c[i]) for i in range(len(historia))])
+
+    fig = plt.figure(figsize=(11, 4.6))
+    ax1, ax2 = fig.add_subplot(1, 2, 1), fig.add_subplot(1, 2, 2, projection=&quot;3d&quot;, computed_zorder=False)
+    fig.subplots_adjust(left=.05, right=.97, wspace=.1)
+    ax2.plot_surface(A, B, Z, cmap=&quot;viridis&quot;, alpha=.8, linewidth=0)
+    linea, = ax2.plot([], [], [], color=&quot;red&quot;, lw=2.5)
+    punto, = ax2.plot([], [], [], &quot;o&quot;, color=&quot;red&quot;, ms=8)
+    ax2.set_title(f&quot;Paisaje de pérdida (proyección, {(s[:2]**2).sum() / (s**2).sum():.0%} del camino)&quot;)
+    ax2.view_init(elev=38, azim=-125)
+    ax2.set_zlabel(&quot;log10 pérdida&quot;)
+
+    def dibuja(k):
+        i = pasos[k]
+        ax1.clear()
+        frontera(historia[i], X, y, forward, f&quot;época {i}&quot;, ax1)
+        linea.set_data_3d(c[:i + 1, 0], c[:i + 1, 1], z[:i + 1])
+        punto.set_data_3d([c[i, 0]], [c[i, 1]], [z[i]])
+
+    FuncAnimation(fig, dibuja, frames=len(pasos)).save(fichero, writer=&quot;pillow&quot;, fps=10, dpi=80)
+    plt.close(fig)
+    return fichero
+</code></pre><details><summary>⚠️ SPOILER: soluciones.py (answers to the challenges)</summary><pre><code>&quot;&quot;&quot;Soluciones de los retos. No lo abras antes de intentarlo.&quot;&quot;&quot;
+import numpy as np
+
+CAPAS_ESPIRALES = [2, 32, 32, 1]
+
+
+def forward(params, X):
+    acts = [X]
+    for i, (W, b) in enumerate(params):
+        z = acts[-1] @ W + b
+        acts.append(z if i == len(params) - 1 else np.tanh(z))
+    return acts
+
+
+def loss(z, y):
+    return float(np.mean(np.logaddexp(0, z) - y * z))
+
+
+def backward(params, acts, y):
+    delta = (np.exp(-np.logaddexp(0, -acts[-1])) - y) / len(y)
+    grads = [None] * len(params)
+    for i in reversed(range(len(params))):
+        grads[i] = (acts[i].T @ delta, delta.sum(0, keepdims=True))
+        if i:
+            delta = (delta @ params[i][0].T) * (1 - acts[i]**2)
+    return grads
+
+
+def train(params, X, y, lr, epochs, forward, backward):
+    history = [params]
+    for _ in range(epochs):
+        grads = backward(params, forward(params, X), y)
+        params = [(W - lr * dW, b - lr * db) for (W, b), (dW, db) in zip(params, grads)]
+        history.append(params)
+    return history
+</code></pre></details><details><summary>⚠️ SPOILER: main.py (answers to the challenges)</summary><pre><code>&quot;&quot;&quot;A small neural network in pure NumPy, with its loss landscape and descent path.&quot;&quot;&quot;
+import argparse
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+HIDDEN, EPOCHS, LEARNING_RATE = 16, 6000, 0.5
+
+
+def make_moons(n, noise, rng):
+    &quot;&quot;&quot;Two interleaving half circles.&quot;&quot;&quot;
+    t = np.linspace(0, np.pi, n // 2)
+    X = np.vstack([np.column_stack([np.cos(t), np.sin(t)]),
+                   np.column_stack([1 - np.cos(t), 0.5 - np.sin(t)])])
+    y = np.repeat([0.0, 1.0], n // 2)[:, None]
+    return X + rng.normal(0, noise, X.shape), y
+
+
+SHAPES = [(2, HIDDEN), (1, HIDDEN), (HIDDEN, HIDDEN), (1, HIDDEN), (HIDDEN, 1), (1, 1)]
+
+
+def unpack(w):
+    &quot;&quot;&quot;Split the flat weight vector into W1, b1, W2, b2, W3, b3.&quot;&quot;&quot;
+    parts, start = [], 0
+    for shape in SHAPES:
+        size = shape[0] * shape[1]
+        parts.append(w[start:start + size].reshape(shape))
+        start += size
+    return parts
+
+
+def init_weights(rng):
+    return np.concatenate([
+        rng.normal(0, np.sqrt(1 / rows), rows * cols) if rows &gt; 1 else np.zeros(cols)
+        for rows, cols in SHAPES])
+
+
+def forward(w, X):
+    W1, b1, W2, b2, W3, b3 = unpack(w)
+    a1 = np.tanh(X @ W1 + b1)
+    a2 = np.tanh(a1 @ W2 + b2)
+    return a1, a2, a2 @ W3 + b3          # the last value is the logit
+
+
+def loss(w, X, y):
+    &quot;&quot;&quot;Binary cross-entropy, computed from the logits for numerical stability.&quot;&quot;&quot;
+    z = forward(w, X)[2]
+    return np.mean(np.logaddexp(0, z) - y * z)
+
+
+def gradient(w, X, y):
+    &quot;&quot;&quot;Backpropagation.&quot;&quot;&quot;
+    _, _, W2, _, W3, _ = unpack(w)
+    a1, a2, z = forward(w, X)
+    d3 = (1 / (1 + np.exp(-z)) - y) / len(y)
+    d2 = (d3 @ W3.T) * (1 - a2**2)
+    d1 = (d2 @ W2.T) * (1 - a1**2)
+    grads = [X.T @ d1, d1.sum(0), a1.T @ d2, d2.sum(0), a2.T @ d3, d3.sum(0)]
+    return np.concatenate([g.ravel() for g in grads])
+
+
+def check_gradient(w, X, y, eps=1e-6):
+    &quot;&quot;&quot;Compare every analytic partial derivative with a central difference.&quot;&quot;&quot;
+    numeric = np.array([(loss(w + eps * e, X, y) - loss(w - eps * e, X, y)) / (2 * eps)
+                        for e in np.eye(len(w))])
+    analytic = gradient(w, X, y)
+    return np.linalg.norm(analytic - numeric) / np.linalg.norm(analytic + numeric)
+
+
+def train(X, y, w):
+    path = [w.copy()]
+    for _ in range(EPOCHS):
+        w = w - LEARNING_RATE * gradient(w, X, y)
+        path.append(w.copy())
+    return np.array(path)
+
+
+def project(path):
+    &quot;&quot;&quot;PCA of the trajectory (via SVD), centred on the final weights.&quot;&quot;&quot;
+    centred = path - path.mean(axis=0)
+    _, s, Vt = np.linalg.svd(centred, full_matrices=False)
+    directions = Vt[:2]
+    explained = (s[:2]**2).sum() / (s**2).sum()
+    coords = (path - path[-1]) @ directions.T
+    return directions, coords, explained
+
+
+def plot(X, y, path, save):
+    w = path[-1]
+    fig = plt.figure(figsize=(18, 5.5), layout=&quot;constrained&quot;)
+
+    ax = fig.add_subplot(1, 3, 1)
+    ax.plot([loss(p, X, y) for p in path])
+    ax.set(title=&quot;Training loss&quot;, xlabel=&quot;Epoch&quot;, ylabel=&quot;Loss&quot;, yscale=&quot;log&quot;)
+
+    ax = fig.add_subplot(1, 3, 2)
+    gx, gy = np.meshgrid(np.linspace(X[:, 0].min() - .4, X[:, 0].max() + .4, 250),
+                         np.linspace(X[:, 1].min() - .4, X[:, 1].max() + .4, 250))
+    z = forward(w, np.c_[gx.ravel(), gy.ravel()])[2].reshape(gx.shape)
+    ax.contourf(gx, gy, z &gt; 0, cmap=&quot;RdYlBu_r&quot;, alpha=.6)
+    ax.scatter(*X.T, c=y.ravel(), cmap=&quot;RdYlBu_r&quot;, edgecolors=&quot;k&quot;)
+    accuracy = np.mean((forward(w, X)[2] &gt; 0) == y)
+    ax.set_title(f&quot;Decision boundary (training accuracy {accuracy:.1%})&quot;)
+
+    # Loss on the plane w_final + a*d1 + b*d2, which holds most of the trajectory.
+    directions, coords, explained = project(path)
+    pad = 0.15 * np.ptp(coords, axis=0)
+    a = np.linspace(coords[:, 0].min() - pad[0], coords[:, 0].max() + pad[0], 50)
+    b = np.linspace(coords[:, 1].min() - pad[1], coords[:, 1].max() + pad[1], 50)
+    A, B = np.meshgrid(a, b)
+    surface = np.array([[loss(w + i * directions[0] + j * directions[1], X, y) for i in a] for j in b])
+    # The path is drawn ON the surface: each point is the projection of a real step.
+    on_plane = [loss(w + c @ directions, X, y) for c in coords]
+
+    ax = fig.add_subplot(1, 3, 3, projection=&quot;3d&quot;, computed_zorder=False)
+    ax.plot_surface(A, B, np.log10(surface), cmap=&quot;viridis&quot;, alpha=.85, linewidth=0)
+    ax.plot(*coords.T, np.log10(on_plane), color=&quot;red&quot;, lw=2.5, label=&quot;gradient descent&quot;)
+    ax.scatter(*coords[0], np.log10(on_plane[0]), color=&quot;red&quot;, s=50, label=&quot;start&quot;)
+    ax.scatter(*coords[-1], np.log10(on_plane[-1]), color=&quot;black&quot;, marker=&quot;*&quot;, s=120, label=&quot;end&quot;)
+    ax.view_init(elev=38, azim=-125)
+    ax.set(title=f&quot;Loss landscape, PCA plane ({explained:.0%} of path variance)&quot;,
+           xlabel=&quot;PC1&quot;, ylabel=&quot;PC2&quot;, zlabel=&quot;log10 loss&quot;)
+    ax.legend(loc=&quot;upper left&quot;)
+
+    if save:
+        fig.savefig(save, dpi=110)
+        print(f&quot;Plots saved to {save}&quot;)
+    else:
+        plt.show()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=&quot;Train a small neural net from scratch.&quot;)
+    parser.add_argument(&quot;--save&quot;, help=&quot;save the figure to this file&quot;)
+    args = parser.parse_args()
+
+    rng = np.random.default_rng(42)
+    X, y = make_moons(400, 0.12, rng)
+    w = init_weights(rng)
+    print(f&quot;Gradient check, relative error over all {len(w)} weights: {check_gradient(w, X, y):.1e}&quot;)
+    path = train(X, y, w)
+    print(f&quot;Loss: {loss(path[0], X, y):.3f} -&gt; {loss(path[-1], X, y):.3f}&quot;)
+    print(f&quot;Training accuracy: {np.mean((forward(path[-1], X)[2] &gt; 0) == y):.1%}&quot;)
+    plot(X, y, path, args.save)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></details><h2>requirements.txt</h2><pre><code>numpy
+matplotlib
+pillow
+jupyterlab
+ipykernel
+nbformat
+nbclient
+</code></pre></article>
+</div>
+<script>
+const T={"en": {"h": "Neural net from scratch", "p": "Forward pass, backpropagation and gradient descent in plain NumPy, with a notebook of challenges (in Spanish).", "how": "This one runs in Python, not in the browser. You can read all of it here. The challenge notebook comes blank, for you to solve.", "spoiler": "⚠️ Spoiler: the answers are in soluciones.py (and main.py). They are folded away under “Browse the code”.", "nb": "Challenge notebook (Spanish)", "readme": "Read how it works", "code": "Browse the code", "back": "← Demos", "alt": "Training loss, decision boundary and loss landscape", "up": "← Neural net from scratch"}, "es": {"h": "Red neuronal desde cero", "p": "Propagación, retropropagación y descenso de gradiente en NumPy, con un cuaderno de retos.", "how": "Este se ejecuta en Python, no en el navegador. Aquí puedes leerlo entero. El cuaderno de retos está en blanco, para que lo resuelvas.", "spoiler": "⚠️ Spoiler: las respuestas están en soluciones.py (y main.py). En «Ver el código» aparecen plegadas.", "nb": "Cuaderno de retos", "readme": "Cómo funciona (en inglés)", "code": "Ver el código", "back": "← Demos", "alt": "Pérdida, frontera de decisión y paisaje de pérdida", "up": "← Red neuronal desde cero"}};
+const root=document.documentElement;
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function setLang(l){
+  root.lang=l;
+  for(const e of document.querySelectorAll("[data-t]"))e.textContent=T[l][e.dataset.t];
+  for(const k of ["en","es"])document.getElementById(k).setAttribute("aria-pressed",k===l);
+  document.getElementById("theme").setAttribute("aria-label",l==="es"?"Cambiar tema":"Switch theme");
+}
+for(const k of ["en","es"])document.getElementById(k).onclick=()=>{setLang(k);save("pg-lang",k)};
+document.getElementById("theme").onclick=()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";save("pg-theme",root.dataset.theme);
+};
+let lang=null;try{lang=localStorage.getItem("pg-lang")}catch(e){}
+setLang(lang==="es"||lang==="en"?lang:navigator.language.startsWith("es")?"es":"en");
+</script>
+</body>
+</html>

@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Copyright 2026 Eloi Egea (https://github.com/TheEgea). PolyForm Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train your own network</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%236d5efc'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f4ff;--card:#fff;--ink:#1b1733;--mute:#625d7e;--line:#e2ddf5;--accent:#5b4bea;--accent-ink:#fff;--pos:#e0571b;--neg:#1f6fd6;--zero:#efedf7;--good:#137a4b;--bad:#b4232f;--shadow:0 8px 30px rgba(60,40,140,.08)}
+:root[data-theme=dark]{--bg:#0e0c1a;--card:#181529;--ink:#eeebff;--mute:#a49fc4;--line:#2e2949;--accent:#8f82ff;--accent-ink:#0e0c1a;--pos:#ff8a4c;--neg:#5aa2ff;--zero:#221e36;--good:#4fd394;--bad:#ff7b85;--shadow:0 8px 30px rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+html{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between;padding:8px 0 16px}
+h1{margin:0;font-size:clamp(26px,5vw,42px);letter-spacing:-.03em;line-height:1.1;background:linear-gradient(90deg,var(--accent),var(--pos));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0 0 6px;font-size:19px}
+h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:14px;margin-right:8px}
+p{margin:6px 0}.mute{color:var(--mute);font-size:13px}
+header p{max-width:62ch;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.wide{grid-column:1/-1}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:10px}.card{padding:12px}}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:650}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.tabs button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:150px;min-height:40px}
+canvas{display:block;max-width:100%}
+.pad{width:100%;max-width:300px;aspect-ratio:1;background:var(--bg);border:2px dashed var(--line);border-radius:16px;touch-action:none;cursor:crosshair;margin:0 auto;user-select:none;-webkit-user-select:none}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;min-height:48px}
+.thumbs canvas{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--zero);cursor:pointer;image-rendering:pixelated}
+.thumbs.aug canvas{cursor:default}
+.stats{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0}
+.stat span{display:block;font-size:12px;color:var(--mute)}.stat strong{font-size:22px;font-variant-numeric:tabular-nums}
+#chart{width:100%;height:220px}#diagram{width:100%;height:340px}
+.neurons{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.neuron{border:2px solid var(--line);border-radius:10px;padding:4px;text-align:center}
+.neuron canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:6px}
+.votes{display:flex;gap:2px;height:22px;align-items:center;margin-top:3px}
+.votes i{flex:1;height:100%;position:relative}.votes i s{position:absolute;left:0;right:0;border-radius:1px}
+.bar{display:grid;grid-template-columns:minmax(60px,110px) 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-variant-numeric:tabular-nums}
+.bar div{height:14px;background:var(--zero);border-radius:8px;overflow:hidden}.bar div i{display:block;height:100%;transition:width .12s}
+.bar>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.verdict{font-size:26px;font-weight:750;min-height:40px;text-align:center}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+th:first-child{max-width:none}
+td,th{border:1px solid var(--line);padding:4px 8px;text-align:center;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{overflow-x:auto}
+pre{overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;max-height:420px}
+summary{cursor:pointer;font-weight:650;padding:6px 0}
+.ok{color:var(--good)}.ko{color:var(--bad)}
+label.chk{display:inline-flex;gap:6px;align-items:center;min-height:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1 data-t="title"></h1>
+    <p data-t="intro"></p>
+  </div>
+  <div class="row"><a class="pg-back" href="../index.html" title="AI playground" aria-label="Back to all demos" style="display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:4px 11px;margin-right:4px;border:1px solid;border-radius:999px;color:inherit;font:600 14px/1 system-ui,sans-serif;text-decoration:none;white-space:nowrap;vertical-align:middle;min-width:36px">&#8592;<span>&nbsp;Demos</span></a><style>@media (max-width:600px){.pg-back span{display:none}}</style><button id="langBtn"></button><button id="themeBtn"></button></div>
+</header>
+<main class="grid">
+
+<section class="card">
+  <h2><b>1</b><span data-t="teach"></span></h2>
+  <p class="mute" data-t="teachHint"></p>
+  <div class="row tabs" id="tabs"></div>
+  <div class="row">
+    <input type="text" id="name" maxlength="16">
+    <button id="addClass" data-t="addClass"></button>
+    <button id="delClass" data-t="delClass"></button>
+  </div>
+  <canvas id="teachPad" class="pad" width="600" height="600"></canvas>
+  <div class="row" style="justify-content:center">
+    <button id="addEx" class="primary" data-t="addEx"></button>
+    <button id="clearTeach" data-t="clear"></button>
+    <label class="chk"><input type="checkbox" id="auto" checked><span data-t="auto"></span></label>
+  </div>
+  <p class="mute" id="count"></p>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="row">
+    <button id="samples3" data-t="samples3"></button>
+    <button id="samples5" data-t="samples5"></button>
+    <button id="wipe" data-t="wipe"></button>
+  </div>
+  <p class="mute" data-t="samplesNote"></p>
+</section>
+
+<section class="card">
+  <h2><b>2</b><span data-t="train"></span></h2>
+  <p class="mute" data-t="trainHint"></p>
+  <div class="row">
+    <button id="trainBtn" class="primary"></button>
+    <label class="chk"><span data-t="neurons"></span> <select id="hidden"><option>8</option><option>16</option><option selected>24</option><option>48</option></select></label>
+    <label class="chk"><span data-t="rate"></span> <select id="lr"><option>0.01</option><option>0.05</option><option selected>0.15</option><option>0.5</option><option>2</option></select></label>
+    <label class="chk"><input type="checkbox" id="aug" checked><span data-t="augment"></span></label>
+  </div>
+  <p id="status" class="mute" role="status"></p>
+  <canvas id="chart"></canvas>
+  <p class="mute" data-t="chartNote"></p>
+  <div class="stats">
+    <div class="stat"><span data-t="step"></span><strong id="sStep">0</strong></div>
+    <div class="stat"><span data-t="lossTrain"></span><strong id="sLoss">–</strong></div>
+    <div class="stat"><span data-t="lossTest"></span><strong id="sTest">–</strong></div>
+  </div>
+  <p class="mute" data-t="augHint"></p>
+  <div class="thumbs aug" id="augStrip"></div>
+</section>
+
+<section class="card">
+  <h2><b>3</b><span data-t="try"></span></h2>
+  <p class="mute" data-t="tryHint"></p>
+  <canvas id="tryPad" class="pad" width="600" height="600"></canvas>
+  <div class="row" style="justify-content:center"><button id="clearTry" data-t="clear"></button></div>
+  <div class="verdict" id="verdict" role="status"></div>
+  <div id="bars"></div>
+  <p class="mute" data-t="tryNote"></p>
+</section>
+
+<section class="card">
+  <h2><b>4</b><span data-t="honest"></span></h2>
+  <p class="mute" data-t="honestHint"></p>
+  <div class="verdict" id="score">–</div>
+  <p class="mute" id="scoreNote" style="text-align:center"></p>
+  <div class="scroll" id="confusion"></div>
+  <p class="mute" data-t="honestLimits"></p>
+</section>
+
+<section class="card wide">
+  <h2><b>5</b><span data-t="inside"></span></h2>
+  <p class="mute" data-t="insideHint"></p>
+  <canvas id="diagram"></canvas>
+  <div class="neurons" id="neurons"></div>
+</section>
+
+<section class="card wide">
+  <h2><b>6</b><span data-t="check"></span></h2>
+  <p class="mute" data-t="checkHint"></p>
+  <div class="row">
+    <button id="checkBtn" data-t="checkBtn"></button>
+    <label class="chk"><input type="checkbox" id="sabotage"><span data-t="sabotage"></span></label>
+  </div>
+  <p id="checkOut" role="status"></p>
+  <details><summary data-t="code"></summary><pre id="source"></pre></details>
+</section>
+</main>
+</div>
+
+<script>
+'use strict';
+/* ================= text ================= */
+const TEXT = {
+en:{title:'Train your own network',intro:'Invent a few symbols, draw each one about ten times, and watch a neural network written from scratch learn them. Everything runs in this page; nothing is uploaded.',
+teach:'Teach it your symbols',teachHint:'2 to 5 symbols, about 10 drawings each. Size and position are ignored (every drawing is cropped and centred), so make the shapes different.',
+addClass:'+ Symbol',delClass:'Remove symbol',addEx:'Save drawing',clear:'Clear',auto:'save when I pause',
+samples3:'Load 3 sample symbols',samples5:'Load 5 sample symbols',wipe:'Start empty',
+samplesNote:'Sample drawings are generated by code (wobbled versions of one shape), not drawn by a person, so scores on them are optimistic. Tap a small picture to delete it.',
+count:(n,name)=>`“${name}”: ${n} drawing${n===1?'':'s'}${n<10?` · aim for 10`:''}`,
+symbol:i=>`Symbol ${i}`,
+train:'Train',trainHint:'Gradient descent on a small network: 256 pixels → hidden neurons → one output per symbol.',
+trainBtn:'Train network',stopBtn:'Stop',neurons:'Hidden neurons',rate:'Learning rate',augment:'data augmentation',
+step:'Step',lossTrain:'Training loss',lossTest:'Loss on unseen',
+chartNote:'Solid: loss on the drawings it studies. Dashed: loss on drawings it has never seen (lower is better). The studied ones are the distorted variants, which are harder, so the solid line can sit higher.',
+augHint:'Ten examples are very few, so each one is rotated, stretched, bent and shifted into 40 variants. Some of them:',
+need:'Needs at least 2 symbols with 3 drawings each.',ready:'Ready to train.',training:'Training…',done:'Trained. Draw in step 3.',failed:'Training finished, but it did not learn your symbols: it gets several of the drawings it studied wrong. Lower the learning rate and train again.',weak:'Trained, but it often fails on drawings it did not study (see the score below). Try a lower learning rate or add more drawings.',stale:'Your drawings or settings changed. Train again.',stopped:'Stopped early.',diverged:'The numbers blew up. Lower the learning rate and train again.',
+try:'Try it',tryHint:'Draw one of your symbols. The network answers while you draw.',untrained:'Train the network first',unsure:'Not sure… ',
+tryNote:'It can only answer with one of your symbols, and it can be very confident about a scribble that is none of them.',
+honest:'How good is it, honestly?',honestHint:'Cross-validation: separate copies of the network each train without some of your drawings and are then tested on exactly those. No drawing is ever scored by a network that studied it.',
+score:(a,b)=>`${a} of ${b} right`,scoreNote:(p,lo,hi,chance)=>`${p}% on unseen drawings · 95% interval roughly ${lo}–${hi}% · pure guessing: ${chance}%`,
+truth:'drawn ↓ / answered →',
+honestLimits:'This measures drawings like the ones you saved: same hand, same device, same sitting. Someone else’s drawings will probably score lower. With few drawings the interval is wide, and drawings in one set are not fully independent, so read it as a rough guide.',
+inside:'Inside the network',insideHint:'Top: the pixels feed the hidden neurons, which vote for each symbol (orange for, blue against). Below: the weights of every neuron as a 16×16 picture (orange pixels excite it, blue ones inhibit it), with its votes underneath. Brighter frame = more active right now.',
+check:'Is the backpropagation right?',checkHint:'Every weight is nudged up and down, the loss is measured both times, and that numerical slope is compared with what backpropagation computed.',
+checkBtn:'Run gradient check',sabotage:'plant a classic bug (forget the ReLU mask)',checking:(p)=>`Checking… ${p}%`,
+checkRes:(n,rel,max,ok)=>`${ok?'✔ Passed':'✘ Failed'}: ${n.toLocaleString('en')} parameters compared. Relative difference ${rel}; largest single absolute difference ${max}.`,
+code:'Show the maths the page is actually running',langBtn:'Español',themeBtn:'Light / dark',exTitle:'Tap to delete',
+samples:['Spiral','Bolt','House','Fish','Star']},
+es:{title:'Entrena tu propia red',intro:'Inventa unos símbolos, dibuja cada uno unas diez veces y mira cómo los aprende una red neuronal escrita desde cero. Todo ocurre en esta página; no se sube nada.',
+teach:'Enséñale tus símbolos',teachHint:'De 2 a 5 símbolos, unos 10 dibujos de cada uno. El tamaño y la posición no cuentan (cada dibujo se recorta y se centra), así que usa formas distintas.',
+addClass:'+ Símbolo',delClass:'Quitar símbolo',addEx:'Guardar dibujo',clear:'Borrar',auto:'guardar al parar',
+samples3:'Cargar 3 símbolos de ejemplo',samples5:'Cargar 5 símbolos de ejemplo',wipe:'Empezar vacío',
+samplesNote:'Los dibujos de ejemplo los genera el código (versiones temblorosas de una forma), no los ha hecho una persona, así que su nota es optimista. Toca una miniatura para borrarla.',
+count:(n,name)=>`«${name}»: ${n} dibujo${n===1?'':'s'}${n<10?` · intenta llegar a 10`:''}`,
+symbol:i=>`Símbolo ${i}`,
+train:'Entrena',trainHint:'Descenso de gradiente en una red pequeña: 256 píxeles → neuronas ocultas → una salida por símbolo.',
+trainBtn:'Entrenar la red',stopBtn:'Parar',neurons:'Neuronas ocultas',rate:'Tasa de aprendizaje',augment:'aumentado de datos',
+step:'Paso',lossTrain:'Pérdida al entrenar',lossTest:'Pérdida en no vistos',
+chartNote:'Continua: pérdida en los dibujos que estudia. Discontinua: pérdida en dibujos que no ha visto nunca (cuanto más baja, mejor). Los que estudia son las variantes deformadas, más difíciles, así que la continua puede quedar por encima.',
+augHint:'Diez ejemplos son muy pocos, así que cada uno se gira, estira, dobla y desplaza en 40 variantes. Algunas:',
+need:'Hacen falta al menos 2 símbolos con 3 dibujos cada uno.',ready:'Lista para entrenar.',training:'Entrenando…',done:'Entrenada. Dibuja en el paso 3.',failed:'El entrenamiento ha terminado, pero no ha aprendido tus símbolos: falla varios de los dibujos que ha estudiado. Baja la tasa de aprendizaje y vuelve a entrenar.',weak:'Entrenada, pero falla a menudo con dibujos que no ha estudiado (mira la puntuación de abajo). Prueba con una tasa más baja o añade dibujos.',stale:'Han cambiado los dibujos o los ajustes. Vuelve a entrenar.',stopped:'Parada antes de tiempo.',diverged:'Los números se han disparado. Baja la tasa de aprendizaje y vuelve a entrenar.',
+try:'Pruébala',tryHint:'Dibuja uno de tus símbolos. La red contesta mientras dibujas.',untrained:'Primero entrena la red',unsure:'No lo tengo claro… ',
+tryNote:'Solo puede contestar con uno de tus símbolos, y puede estar muy segura ante un garabato que no es ninguno.',
+honest:'¿Cómo de buena es, de verdad?',honestHint:'Validación cruzada: varias copias de la red entrenan cada una sin algunos de tus dibujos y luego se examinan justo con esos. Ningún dibujo lo puntúa una red que lo haya estudiado.',
+score:(a,b)=>`${a} de ${b} aciertos`,scoreNote:(p,lo,hi,chance)=>`${p}% en dibujos no vistos · intervalo del 95% aproximado ${lo}–${hi}% · al azar: ${chance}%`,
+truth:'dibujado ↓ / contestado →',
+honestLimits:'Esto mide dibujos como los que guardaste: la misma mano, el mismo aparato, la misma sesión. Los de otra persona probablemente saquen menos. Con pocos dibujos el intervalo es ancho, y los de un mismo grupo no son del todo independientes: tómalo como orientación.',
+inside:'Dentro de la red',insideHint:'Arriba: los píxeles alimentan las neuronas ocultas, que votan por cada símbolo (naranja a favor, azul en contra). Abajo: los pesos de cada neurona como imagen de 16×16 (los píxeles naranjas la excitan, los azules la frenan), con sus votos debajo. Marco más vivo = más activa ahora.',
+check:'¿Está bien la retropropagación?',checkHint:'Cada peso se sube y se baja un poco, se mide la pérdida las dos veces y esa pendiente numérica se compara con la que calculó la retropropagación.',
+checkBtn:'Comprobar el gradiente',sabotage:'meter un fallo clásico (olvidar la máscara de ReLU)',checking:(p)=>`Comprobando… ${p}%`,
+checkRes:(n,rel,max,ok)=>`${ok?'✔ Correcto':'✘ Falla'}: ${n.toLocaleString('es')} parámetros comparados. Diferencia relativa ${rel}; mayor diferencia absoluta ${max}.`,
+code:'Ver las matemáticas que de verdad ejecuta la página',langBtn:'English',themeBtn:'Claro / oscuro',exTitle:'Toca para borrar',
+samples:['Espiral','Rayo','Casa','Pez','Estrella']}
+};
+let lang='en';
+const t=k=>TEXT[lang][k];
+
+/* ================= matrices, NumPy style ================= */
+const mat=(r,c)=>({r,c,d:new Float64Array(r*c)});
+function dot(A,B){ // A @ B
+  const C=mat(A.r,B.c);
+  for(let i=0;i<A.r;i++)for(let k=0;k<A.c;k++){const a=A.d[i*A.c+k];if(a===0)continue;
+    for(let j=0;j<B.c;j++)C.d[i*B.c+j]+=a*B.d[k*B.c+j];}
+  return C;
+}
+function transpose(A){const B=mat(A.c,A.r);for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)B.d[j*A.r+i]=A.d[i*A.c+j];return B;}
+function addRow(A,b){for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)A.d[i*A.c+j]+=b.d[j];return A;} // A + b (broadcast)
+function relu(Z){const H=mat(Z.r,Z.c);for(let i=0;i<Z.d.length;i++)H.d[i]=Math.max(0,Z.d[i]);return H;}
+function softmax(S){const P=mat(S.r,S.c);for(let i=0;i<S.r;i++){let m=-Infinity,sum=0;
+  for(let j=0;j<S.c;j++)m=Math.max(m,S.d[i*S.c+j]);
+  for(let j=0;j<S.c;j++){const e=Math.exp(S.d[i*S.c+j]-m);P.d[i*S.c+j]=e;sum+=e;}
+  for(let j=0;j<S.c;j++)P.d[i*S.c+j]/=sum;}return P;}
+function sumRows(A){const s=mat(1,A.c);for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)s.d[j]+=A.d[i*A.c+j];return s;} // A.sum(axis=0)
+
+/* ================= the network ================= */
+const PIX=16, INPUTS=PIX*PIX, L2=1e-3;
+function makeNet(hidden,classes,rand){
+  const gauss=()=>Math.sqrt(-2*Math.log(1-rand()))*Math.cos(2*Math.PI*rand());
+  const init=(r,c,s)=>{const M=mat(r,c);for(let i=0;i<M.d.length;i++)M.d[i]=gauss()*s;return M;};
+  return {W1:init(INPUTS,hidden,Math.sqrt(2/INPUTS)*.12),b1:mat(1,hidden),
+          W2:init(hidden,classes,Math.sqrt(1/hidden)*.5),b2:mat(1,classes)};
+}
+function forward(net,X){                       // X: (n, 256)
+  const Z=addRow(dot(X,net.W1),net.b1);        // Z = X @ W1 + b1
+  const H=relu(Z);                             // H = maximum(Z, 0)
+  const S=addRow(dot(H,net.W2),net.b2);        // S = H @ W2 + b2
+  return {Z,H,P:softmax(S)};                   // P = softmax(S)
+}
+function lossOf(net,P,y){                      // mean cross-entropy + L2 penalty
+  let ce=0;for(let i=0;i<P.r;i++)ce-=Math.log(Math.max(P.d[i*P.c+y[i]],1e-300));
+  let sq=0;for(const W of [net.W1,net.W2])for(const w of W.d)sq+=w*w;
+  return ce/P.r+.5*L2*sq;
+}
+function backward(net,X,y,cache,bug){
+  const {Z,H,P}=cache, n=X.r;
+  const dS=mat(P.r,P.c);                       // dS = (P - onehot(y)) / n
+  for(let i=0;i<n;i++)for(let j=0;j<P.c;j++)dS.d[i*P.c+j]=(P.d[i*P.c+j]-(y[i]===j?1:0))/n;
+  const W2=dot(transpose(H),dS);               // dW2 = H.T @ dS + L2 * W2
+  for(let i=0;i<W2.d.length;i++)W2.d[i]+=L2*net.W2.d[i];
+  const b2=sumRows(dS);                        // db2 = dS.sum(axis=0)
+  const dZ=dot(dS,transpose(net.W2));          // dZ = (dS @ W2.T) * (Z > 0)
+  if(!bug)for(let i=0;i<dZ.d.length;i++)if(Z.d[i]<=0)dZ.d[i]=0;
+  const W1=dot(transpose(X),dZ);               // dW1 = X.T @ dZ + L2 * W1
+  for(let i=0;i<W1.d.length;i++)W1.d[i]+=L2*net.W1.d[i];
+  const b1=sumRows(dZ);                        // db1 = dZ.sum(axis=0)
+  return {W1,b1,W2,b2};
+}
+function trainStep(net,X,y,lr){                // one step of gradient descent
+  const cache=forward(net,X), loss=lossOf(net,cache.P,y), g=backward(net,X,y,cache);
+  for(const k of ['W1','b1','W2','b2'])for(let i=0;i<net[k].d.length;i++)net[k].d[i]-=lr*g[k].d[i];
+  return loss;
+}
+
+/* ================= drawings → pixels, augmentation ================= */
+function rng(seed){return()=>{seed=(seed+0x6D2B79F5)|0;let a=Math.imul(seed^seed>>>15,1|seed);a=a+Math.imul(a^a>>>7,61|a)^a;return((a^a>>>14)>>>0)/4294967296;};}
+function resample(stroke,gap=.025){
+  const out=[stroke[0]];
+  for(let i=1;i<stroke.length;i++){const a=stroke[i-1],b=stroke[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/gap));
+    for(let k=1;k<=n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}
+  const slim=[out[0]];
+  for(const p of out){const q=slim[slim.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>=gap*.6)slim.push(p);}
+  return slim;
+}
+function rasterize(strokes,o={}){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const s of strokes)for(const [x,y] of s){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+  const img=new Float64Array(INPUTS); if(!isFinite(x0))return img;
+  const k=12*(o.scale||1)/Math.max(x1-x0,y1-y0,.15), th=o.thick||.75;
+  const map=p=>[(p[0]-(x0+x1)/2)*k+PIX/2+(o.dx||0),(p[1]-(y0+y1)/2)*k+PIX/2+(o.dy||0)];
+  for(const s of strokes){
+    const q=s.map(map);if(q.length===1)q.push(q[0]);
+    for(let i=1;i<q.length;i++){
+      const [ax,ay]=q[i-1],[bx,by]=q[i],vx=bx-ax,vy=by-ay,len=vx*vx+vy*vy||1e-9;
+      for(let py=Math.max(0,Math.floor(Math.min(ay,by)-th-1));py<=Math.min(PIX-1,Math.ceil(Math.max(ay,by)+th));py++)
+      for(let px=Math.max(0,Math.floor(Math.min(ax,bx)-th-1));px<=Math.min(PIX-1,Math.ceil(Math.max(ax,bx)+th));px++){
+        const u=Math.max(0,Math.min(1,((px+.5-ax)*vx+(py+.5-ay)*vy)/len));
+        const v=Math.max(0,Math.min(1,th+.5-Math.hypot(px+.5-ax-u*vx,py+.5-ay-u*vy)));
+        if(v>img[py*PIX+px])img[py*PIX+px]=v;
+      }
+    }
+  }
+  return img;
+}
+function distort(strokes,rand,power=1){
+  const u=a=>(rand()*2-1)*a*power;
+  const ang=u(.24),sx=1+u(.16),sy=1+u(.16),sh=u(.18),ax=u(.035),ay=u(.035),fx=4+rand()*6,fy=4+rand()*6,px=rand()*7,py=rand()*7,c=Math.cos(ang),s=Math.sin(ang);
+  return strokes.map(st=>st.map(([x,y])=>{
+    let X=(x-.5)*sx+(y-.5)*sh,Y=(y-.5)*sy;
+    const rx=X*c-Y*s,ry=X*s+Y*c;
+    return [rx+.5+ax*Math.sin(fx*ry+px),ry+.5+ay*Math.sin(fy*rx+py)];
+  }));
+}
+const augment=(strokes,rand)=>rasterize(distort(strokes,rand),{dx:(rand()*2-1)*1.2,dy:(rand()*2-1)*1.2,scale:.88+rand()*.22,thick:.55+rand()*.5});
+
+/* ================= sample symbols (generated, not hand drawn) ================= */
+const PROTOS=(()=>{
+  const spiral=[[...Array(70)].map((_,i)=>{const a=i/69*4.3*Math.PI,r=.03+.33*i/69;return[.5+r*Math.cos(a),.5+r*Math.sin(a)];})];
+  const bolt=[[[.62,.1],[.32,.54],[.54,.52],[.38,.9]]];
+  const house=[[[.2,.45],[.5,.15],[.8,.45],[.8,.85],[.2,.85],[.2,.45],[.8,.45]]];
+  const fish=[[[.85,.3],[.62,.55],[.45,.68],[.28,.65],[.14,.5],[.28,.35],[.45,.32],[.62,.45],[.85,.7],[.85,.3]]];
+  const star=[[0,2,4,1,3,0].map(i=>[.5+.4*Math.sin(i*2*Math.PI/5),.53-.4*Math.cos(i*2*Math.PI/5)])];
+  return [spiral,bolt,house,fish,star].map(p=>p.map(s=>resample(s)));
+})();
+function sampleExamples(i,n,seed){
+  const r=rng(seed);
+  return [...Array(n)].map(()=>distort(PROTOS[i],r,.85).map(s=>s.map(([x,y])=>[x+(r()-.5)*.018,y+(r()-.5)*.018])));
+}
+
+/* ================= state ================= */
+const COLORS=['#7c5cff','#ff7a3d','#12b886','#e64980','#339af0'];
+const MAXC=5, STEPS=400, BATCH=32, VARIANTS=40;
+let classes=[], sel=0, model=null, run=0, training=false, result=null, statusKey='ready', colorNext=0;
+const $=id=>document.getElementById(id);
+const nameOf=(c,i)=>c.name!==null?c.name:c.sample!==null?t('samples')[c.sample]:t('symbol')(i+1);
+const newClass=(sample=null)=>({name:null,sample,examples:[],color:COLORS.find(c=>!classes.some(k=>k.color===c))});
+const trainable=()=>classes.length>=2&&classes.every(c=>c.examples.length>=3);
+
+/* A model is only valid for the drawings and settings it was trained on. */
+function changed(){
+  run++; training=false; model=null; result=null; history=[];
+  statusKey=trainable()?(['done','failed','weak','stale'].includes(statusKey)?'stale':'ready'):'need';
+  renderAll();
+}
+function loadSamples(n){
+  classes=[];for(let i=0;i<n;i++){const c=newClass(i);c.examples=sampleExamples(i,10,100+i);classes.push(c);}
+  sel=0;statusKey='ready';teach.clear();guess.clear();changed();
+}
+function wipe(){classes=[];classes.push(newClass());classes.push(newClass());sel=0;statusKey='need';teach.clear();guess.clear();changed();}
+
+/* ================= drawing pads ================= */
+function makePad(cv,{onChange,onPause}){
+  const ctx=cv.getContext('2d');let strokes=[],cur=null,id=null,timer=0;
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-cv.clientLeft)/cv.clientWidth,(e.clientY-r.top-cv.clientTop)/cv.clientHeight];};
+  function paint(){
+    ctx.clearRect(0,0,600,600);ctx.lineWidth=22;ctx.lineCap=ctx.lineJoin='round';
+    ctx.strokeStyle=ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink');
+    for(const s of strokes){ctx.beginPath();ctx.moveTo(s[0][0]*600,s[0][1]*600);for(const p of s)ctx.lineTo(p[0]*600,p[1]*600);ctx.stroke();
+      if(s.length===1){ctx.beginPath();ctx.arc(s[0][0]*600,s[0][1]*600,11,0,7);ctx.fill();}}
+  }
+  cv.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();id=e.pointerId;try{cv.setPointerCapture(id);}catch(_){}
+    clearTimeout(timer);cur=[pos(e)];strokes.push(cur);paint();onChange();});
+  cv.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;cur.push(pos(e));paint();onChange();});
+  const up=e=>{if(e.pointerId!==id)return;id=null;cur=null;onChange();if(onPause)timer=setTimeout(onPause,900);};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  return {paint,get:()=>strokes.map(s=>resample(s)),empty:()=>!strokes.length,
+          clear(){clearTimeout(timer);strokes=[];cur=null;id=null;paint();onChange();}};
+}
+let teach={clear(){},paint(){},empty:()=>true},guess={clear(){},paint(){},empty:()=>true};
+function saveExample(){
+  if(teach.empty())return;
+  const s=teach.get();
+  const len=s.reduce((a,st)=>a+st.slice(1).reduce((b,p,i)=>b+Math.hypot(p[0]-st[i][0],p[1]-st[i][1]),0),0);
+  teach.clear();
+  if(len<.08)return; // an accidental tap is not an example
+  classes[sel].examples.push(s);changed();
+}
+
+/* ================= training ================= */
+let history=[];
+async function train(){
+  if(training){run++;training=false;statusKey='stopped';model=null;result=null;renderAll();return;}
+  if(!trainable())return;
+  const my=++run;training=true;statusKey='training';model=null;result=null;history=[];
+  const K=classes.length,hidden=+$('hidden').value,lr=+$('lr').value,useAug=$('aug').checked,rand=rng(7);
+  const items=[];
+  classes.forEach((c,y)=>c.examples.forEach((ex,i)=>{
+    const raw=rasterize(ex);
+    items.push({y,i,raw,pool:useAug?[raw,...Array.from({length:VARIANTS-1},()=>augment(ex,rand))]:[raw]});
+  }));
+  const folds=Math.min(5,...classes.map(c=>c.examples.length));
+  // net 0 studies everything (it is the one you play with); nets 1..folds each leave one fold out.
+  const nets=[{set:items,test:[]}];
+  for(let f=0;f<folds;f++)nets.push({set:items.filter(e=>e.i%folds!==f),test:items.filter(e=>e.i%folds===f)});
+  for(const m of nets){m.net=makeNet(hidden,K,rng(1));m.rand=rng(11+nets.indexOf(m));
+    m.byClass=classes.map((_,y)=>m.set.filter(e=>e.y===y));}
+  const toMat=rows=>{const X=mat(rows.length,INPUTS);rows.forEach((r,i)=>X.d.set(r,i*INPUTS));return X;};
+  const batch=m=>{const rows=[],y=[];for(let b=0;b<BATCH;b++){const list=m.byClass[b%K],e=list[m.rand()*list.length|0];
+    rows.push(e.pool[m.rand()*e.pool.length|0]);y.push(e.y);}return[toMat(rows),y];};
+  const evaluate=()=>{let loss=0;const hits=[];for(const m of nets.slice(1)){const P=forward(m.net,toMat(m.test.map(e=>e.raw))).P;
+    m.test.forEach((e,i)=>{const row=P.d.subarray(i*K,(i+1)*K);loss-=Math.log(Math.max(row[e.y],1e-12));hits.push([e.y,row.indexOf(Math.max(...row))]);});}
+    return{loss:loss/hits.length,hits};};
+  renderAll();
+  for(let step=1;step<=STEPS;step++){
+    let loss;for(const m of nets){const [X,y]=batch(m);const l=trainStep(m.net,X,y,lr);if(m===nets[0])loss=l;}
+    if(!isFinite(loss)){training=false;statusKey='diverged';renderAll();return;}
+    if(step%4===0||step===1){
+      const ev=evaluate();history.push({step,loss,test:ev.loss});model=nets[0].net;result={hits:ev.hits,final:false,K};
+      renderTraining(step);
+      await new Promise(requestAnimationFrame);
+      if(my!==run)return;
+    }
+  }
+  training=false;result.final=true;
+  // say how it really went: on the drawings it studied, then on the ones it did not
+  const P=forward(nets[0].net,toMat(items.map(e=>e.raw))).P;
+  const studied=items.filter((e,i)=>{const row=P.d.subarray(i*K,(i+1)*K);return row.indexOf(Math.max(...row))===e.y;}).length/items.length;
+  const unseen=result.hits.filter(([y,p])=>y===p).length/result.hits.length;
+  statusKey=studied<.9?'failed':unseen<.7?'weak':'done';renderAll();
+}
+function predict(strokes){
+  const img=rasterize(strokes),X=mat(1,INPUTS);X.d.set(img);
+  const c=forward(model,X);return{img,H:c.H.d,P:Array.from(c.P.d)};
+}
+
+/* ================= gradient check ================= */
+async function gradientCheck(){
+  const btn=$('checkBtn'),bug=$('sabotage').checked,out=$('checkOut');btn.disabled=true;
+  const K=Math.max(2,classes.length),H=+$('hidden').value,rand=rng(3);
+  const net=model&&model.W1.c===H&&model.W2.c===K?{W1:copy(model.W1),b1:copy(model.b1),W2:copy(model.W2),b2:copy(model.b2)}:makeNet(H,K,rng(5));
+  const X=mat(6,INPUTS),y=[];
+  for(let i=0;i<6;i++){const ex=PROTOS[i%5];X.d.set(augment(ex,rand),i*INPUTS);y.push(i%K);}
+  const g=backward(net,X,y,forward(net,X),bug),eps=1e-5;
+  const total=['W1','b1','W2','b2'].reduce((a,k)=>a+net[k].d.length,0);
+  let done=0,diff=0,na=0,nn=0,max=0,last=performance.now();
+  for(const k of ['W1','b1','W2','b2'])for(let i=0;i<net[k].d.length;i++){
+    const w=net[k].d[i];
+    net[k].d[i]=w+eps;const up=lossOf(net,forward(net,X).P,y);
+    net[k].d[i]=w-eps;const down=lossOf(net,forward(net,X).P,y);
+    net[k].d[i]=w;
+    const num=(up-down)/(2*eps),ana=g[k].d[i];
+    diff+=(num-ana)**2;na+=ana*ana;nn+=num*num;max=Math.max(max,Math.abs(num-ana));done++;
+    if(performance.now()-last>60){out.textContent=t('checking')(Math.round(done/total*100));await new Promise(r=>setTimeout(r));last=performance.now();}
+  }
+  const rel=Math.sqrt(diff)/(Math.sqrt(na)+Math.sqrt(nn));
+  lastCheck={n:done,rel,max,ok:rel<1e-6,bug};btn.disabled=false;renderCheck();
+}
+function copy(M){return{r:M.r,c:M.c,d:M.d.slice()};}
+let lastCheck=null;
+function renderCheck(){
+  const o=$('checkOut');if(!lastCheck){o.textContent='';return;}
+  o.textContent=t('checkRes')(lastCheck.n,lastCheck.rel.toExponential(1),lastCheck.max.toExponential(1),lastCheck.ok);
+  o.className=lastCheck.ok?'ok':'ko';
+}
+
+/* ================= pictures ================= */
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function heat(canvas,values,scale){ // diverging colour map: blue < 0 < orange
+  canvas.width=canvas.height=PIX;const ctx=canvas.getContext('2d'),im=ctx.createImageData(PIX,PIX);
+  const z=rgb(css('--zero')),p=rgb(css('--pos')),n=rgb(css('--neg'));
+  for(let i=0;i<INPUTS;i++){const v=Math.max(-1,Math.min(1,values[i]/scale)),to=v>0?p:n,a=Math.abs(v);
+    for(let c=0;c<3;c++)im.data[i*4+c]=z[c]+(to[c]-z[c])*a;im.data[i*4+3]=255;}
+  ctx.putImageData(im,0,0);
+}
+function ink(canvas,img){
+  canvas.width=canvas.height=PIX;const ctx=canvas.getContext('2d'),im=ctx.createImageData(PIX,PIX),c=rgb(css('--ink')==='#eeebff'?'#eeebff':'#1b1733');
+  for(let i=0;i<INPUTS;i++){im.data.set(c,i*4);im.data[i*4+3]=img[i]*255;}
+  ctx.putImageData(im,0,0);
+}
+function fit(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  cv.width=w*dpr;cv.height=h*dpr;const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return{ctx,w,h};}
+function drawChart(){
+  const {ctx,w,h}=fit($('chart')),L=34,B=20,top=8;
+  const max=Math.max(Math.log(Math.max(2,classes.length))*1.15,...history.map(p=>Math.min(6,Math.max(p.loss,p.test))));
+  ctx.font='11px system-ui';ctx.fillStyle=css('--mute');ctx.strokeStyle=css('--line');ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=top+(h-B-top)*i/4;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w,y);ctx.stroke();ctx.fillText((max*(1-i/4)).toFixed(1),4,y+4);}
+  ctx.fillText('0',L,h-5);ctx.textAlign='right';ctx.fillText(String(STEPS),w,h-5);ctx.textAlign='left';
+  for(const [key,color,dash] of [['loss','--accent',[]],['test','--pos',[6,4]]]){
+    ctx.strokeStyle=css(color);ctx.lineWidth=2.5;ctx.setLineDash(dash);ctx.beginPath();
+    history.forEach((p,i)=>{const x=L+(w-L-2)*p.step/STEPS,y=top+(h-B-top)*(1-Math.min(p[key],max)/max);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+let live=null; // last recognised drawing
+function drawDiagram(){
+  const {ctx,w,h}=fit($('diagram'));
+  const H=model?model.W1.c:+$('hidden').value,K=classes.length;
+  const side=Math.min(120,w*.26),ix=4,iy=(h-side)/2,hx=w*.56,ox=w-Math.min(110,w*.28);
+  const hy=j=>10+(h-20)*(H===1?.5:j/(H-1)),oy=k=>h*(k+.5)/K;
+  const tmp=document.createElement('canvas');ink(tmp,live?live.img:new Float64Array(INPUTS));
+  ctx.fillStyle=css('--zero');ctx.fillRect(ix,iy,side,side);ctx.imageSmoothingEnabled=false;ctx.drawImage(tmp,ix,iy,side,side);
+  const act=live&&model?Array.from(live.H):Array(H).fill(0),am=Math.max(1e-9,...act);
+  const wm=model?Math.max(1e-9,...model.W2.d.map(Math.abs)):1;
+  for(let j=0;j<H;j++){
+    ctx.strokeStyle=css('--accent');ctx.globalAlpha=.08+.55*act[j]/am;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(ix+side,h/2);ctx.bezierCurveTo((ix+side+hx)/2,h/2,(ix+side+hx)/2,hy(j),hx,hy(j));ctx.stroke();
+    for(let k=0;k<K;k++){const v=model?model.W2.d[j*K+k]/wm:0;
+      ctx.strokeStyle=css(v>0?'--pos':'--neg');ctx.globalAlpha=Math.min(1,.04+Math.abs(v)*(live?.15+.85*act[j]/am:.6));ctx.lineWidth=.4+2.6*Math.abs(v);
+      ctx.beginPath();ctx.moveTo(hx,hy(j));ctx.lineTo(ox,oy(k));ctx.stroke();}
+  }
+  ctx.globalAlpha=1;
+  for(let j=0;j<H;j++){const r=Math.min(6,(h-20)/H/2.3);ctx.beginPath();ctx.arc(hx,hy(j),r,0,7);ctx.fillStyle=css('--card');ctx.fill();
+    ctx.globalAlpha=act[j]/am;ctx.fillStyle=css('--accent');ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=css('--accent');ctx.lineWidth=1.2;ctx.stroke();}
+  ctx.font='600 13px system-ui';
+  classes.forEach((c,k)=>{ctx.fillStyle=c.color;ctx.beginPath();ctx.arc(ox,oy(k),7+(live&&model?11*live.P[k]:0),0,7);ctx.fill();
+    ctx.fillStyle=css('--ink');ctx.fillText(nameOf(c,k),ox+22,oy(k)+4,w-ox-24);});
+}
+function renderNeurons(){
+  const box=$('neurons'),H=model?model.W1.c:+$('hidden').value,K=classes.length;
+  if(box.children.length!==H||box.dataset.k!=String(K)){box.textContent='';box.dataset.k=K;
+    for(let j=0;j<H;j++){const d=document.createElement('div');d.className='neuron';d.innerHTML='<canvas></canvas><div class="votes">'+'<i><s></s></i>'.repeat(K)+'</div>';box.append(d);}}
+  let s=1e-9,vm=1e-9;
+  if(model){for(const v of model.W1.d)s=Math.max(s,Math.abs(v));for(const v of model.W2.d)vm=Math.max(vm,Math.abs(v));}
+  [...box.children].forEach((d,j)=>{
+    const w=new Float64Array(INPUTS);if(model)for(let p=0;p<INPUTS;p++)w[p]=model.W1.d[p*H+j];
+    heat(d.firstChild,w,Math.max(1e-9,s*.6));
+    d.querySelectorAll('s').forEach((bar,k)=>{const v=model?model.W2.d[j*K+k]/vm:0;bar.style.background=classes[k].color;
+      bar.style.height=Math.abs(v)*50+'%';bar.style.top=v>0?50-Math.abs(v)*50+'%':'50%';});
+  });
+  lightNeurons();
+}
+function lightNeurons(){
+  const am=live&&model?Math.max(1e-9,...live.H):1;
+  [...$('neurons').children].forEach((d,j)=>{const a=live&&model?live.H[j]/am:0;
+    d.style.borderColor=a>0?`color-mix(in srgb, var(--accent) ${Math.round(a*100)}%, var(--line))`:'';});
+}
+function recognise(){
+  live=null;
+  const has=!guess.empty()&&model;
+  if(has)live=predict(guess.get());
+  const v=$('verdict');
+  if(!model)v.textContent=t('untrained');
+  else if(!live)v.textContent='';
+  else{const best=live.P.indexOf(Math.max(...live.P));v.textContent=(live.P[best]<.7?t('unsure'):'')+nameOf(classes[best],best)+(live.P[best]<.7?'?':'');v.style.color=classes[best].color;}
+  if(!live)v.style.color='';
+  const bars=$('bars');bars.textContent='';
+  classes.forEach((c,k)=>{const p=live?live.P[k]:0,row=document.createElement('div');row.className='bar';
+    row.innerHTML='<span></span><div><i></i></div><span></span>';row.children[0].textContent=nameOf(c,k);
+    row.querySelector('i').style.cssText=`width:${p*100}%;background:${c.color}`;row.children[2].textContent=live?Math.round(p*100)+'%':'–';bars.append(row);});
+  drawDiagram();lightNeurons();
+}
+function wilson(a,n){const z=1.96,p=a/n,d=1+z*z/n,m=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return[Math.max(0,m-h),Math.min(1,m+h)];}
+function renderScore(){
+  const box=$('confusion');box.textContent='';
+  if(!result){$('score').textContent='–';$('scoreNote').textContent='';return;}
+  const n=result.hits.length,a=result.hits.filter(([y,p])=>y===p).length,[lo,hi]=wilson(a,n);
+  $('score').textContent=t('score')(a,n);
+  $('scoreNote').textContent=t('scoreNote')(Math.round(a/n*100),Math.round(lo*100),Math.round(hi*100),Math.round(100/result.K));
+  const tb=document.createElement('table');tb.style.margin='0 auto';
+  const tr=()=>tb.appendChild(document.createElement('tr')),cell=(r,tag,text)=>{const c=r.appendChild(document.createElement(tag));c.textContent=text;return c;};
+  const head=tr();cell(head,'th',t('truth'));classes.forEach((c,k)=>cell(head,'th',nameOf(c,k)));
+  classes.forEach((c,y)=>{const r=tr();cell(r,'th',nameOf(c,y));classes.forEach((_,p)=>{
+    const m=result.hits.filter(h=>h[0]===y&&h[1]===p).length,td=cell(r,'td',m);
+    if(m)td.style.background=`color-mix(in srgb, var(${y===p?'--good':'--bad'}) 30%, transparent)`;});});
+  box.append(tb);
+}
+function renderTraining(step){
+  const last=history[history.length-1];
+  $('sStep').textContent=last?step||last.step:0;
+  $('sLoss').textContent=last?last.loss.toFixed(3):'–';
+  $('sTest').textContent=last?last.test.toFixed(3):'–';
+  drawChart();renderScore();renderNeurons();recognise();
+}
+function renderThumbs(){
+  const box=$('thumbs');box.textContent='';
+  classes[sel].examples.forEach((ex,i)=>{const c=document.createElement('canvas');ink(c,rasterize(ex));c.title=t('exTitle');c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-label',t('exTitle'));
+    c.onclick=()=>{classes[sel].examples.splice(i,1);changed();};c.onkeydown=e=>{if(e.key==='Enter')c.onclick();};box.append(c);});
+  const strip=$('augStrip');strip.textContent='';
+  const ex=classes[sel].examples[0];
+  if(ex){const r=rng(21);for(let i=0;i<10;i++){const c=document.createElement('canvas');ink(c,$('aug').checked&&i?augment(ex,r):rasterize(ex));strip.append(c);if(!$('aug').checked)break;}}
+}
+function renderControls(){
+  const tabs=$('tabs');tabs.textContent='';
+  classes.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<i class="dot"></i><span></span>';b.firstChild.style.background=c.color;
+    b.lastChild.textContent=`${nameOf(c,i)} (${c.examples.length})`;b.setAttribute('aria-pressed',i===sel);b.onclick=()=>{sel=i;teach.clear();renderControls();renderThumbs();};tabs.append(b);});
+  if(document.activeElement!==$('name'))$('name').value=nameOf(classes[sel],sel);
+  $('count').textContent=t('count')(classes[sel].examples.length,nameOf(classes[sel],sel));
+  $('addClass').disabled=classes.length>=MAXC;$('delClass').disabled=classes.length<=2;
+  $('trainBtn').textContent=training?t('stopBtn'):t('trainBtn');$('trainBtn').disabled=!trainable();
+  $('status').textContent=t(statusKey);
+}
+function renderAll(){
+  document.documentElement.lang=lang;document.title=t('title');
+  for(const e of document.querySelectorAll('[data-t]'))e.textContent=t(e.dataset.t);
+  $('langBtn').textContent=t('langBtn');$('themeBtn').textContent=t('themeBtn');
+  renderControls();renderThumbs();renderTraining();renderCheck();teach.paint();guess.paint();
+}
+
+/* ================= wiring ================= */
+const store={get(k){try{return localStorage.getItem(k);}catch(_){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(_){}}};
+lang=store.get('tyo-lang')==='es'?'es':'en';
+document.documentElement.dataset.theme=store.get('tyo-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+classes=[];
+teach=makePad($('teachPad'),{onChange(){},onPause(){if($('auto').checked)saveExample();}});
+guess=makePad($('tryPad'),{onChange(){if(classes.length)recognise();}});
+$('addEx').onclick=saveExample;$('clearTeach').onclick=()=>teach.clear();$('clearTry').onclick=()=>guess.clear();
+$('addClass').onclick=()=>{if(classes.length<MAXC){classes.push(newClass());sel=classes.length-1;teach.clear();changed();}};
+$('delClass').onclick=()=>{if(classes.length>2){classes.splice(sel,1);sel=Math.min(sel,classes.length-1);teach.clear();changed();}};
+$('name').oninput=e=>{classes[sel].name=e.target.value.trim()?e.target.value:null;renderControls();renderScore();recognise();};
+$('samples3').onclick=()=>loadSamples(3);$('samples5').onclick=()=>loadSamples(5);$('wipe').onclick=wipe;
+$('trainBtn').onclick=train;
+for(const id of ['hidden','lr','aug'])$(id).onchange=changed;
+$('checkBtn').onclick=gradientCheck;
+$('langBtn').onclick=()=>{lang=lang==='en'?'es':'en';store.set('tyo-lang',lang);renderAll();};
+$('themeBtn').onclick=()=>{const th=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=th;store.set('tyo-theme',th);renderAll();};
+let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rw){rw=innerWidth;drawChart();drawDiagram();}});
+$('source').textContent=[dot,relu,softmax,forward,lossOf,backward,trainStep].map(String).join('\n\n');
+loadSamples(3);
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Copyright 2026 Eloi Egea (https://github.com/TheEgea). PolyForm Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
+<title>Neural net from scratch: Read how it works</title>
+<link rel="icon" href="data:,">
+<script>try{var t=localStorage.getItem("pg-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--bg:#e9eefb;--card:#fff;--ink:#141b3c;--soft:#4f5a85;--line:#cdd6f0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1230;--card:#171e45;--ink:#f0f2ff;--soft:#a9b2dc;--line:#2c366c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1230;--card:#171e45;--ink:#f0f2ff;--soft:#a9b2dc;--line:#2c366c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 ui-rounded,"SF Pro Rounded","Avenir Next",Nunito,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 20px 56px}
+.tools{display:flex;justify-content:flex-end;gap:8px}
+button,.btn{font:inherit;font-size:.9rem;font-weight:700;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:6px 16px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid #ff9f1c;outline-offset:3px}
+h1{font-size:clamp(2.8rem,10vw,6.5rem);line-height:.95;letter-spacing:-.045em;font-weight:900;margin:34px 0 14px;text-wrap:balance}
+.lead{color:var(--soft);font-size:1.15rem;max-width:58ch;margin:0 0 36px}
+.grid{display:flex;flex-wrap:wrap;gap:22px}
+.card{flex:1 1 300px;display:flex;flex-direction:column;background:var(--card);border-radius:26px;overflow:hidden;text-decoration:none;color:inherit;border:2px solid transparent}
+.card:first-child{flex-basis:640px}
+.card:hover{border-color:var(--c)}
+.card:hover svg{transform:scale(1.05)}
+.art{background:var(--c);height:210px;overflow:hidden;flex:none}
+.art svg{display:block;width:100%;height:100%;transition:transform .25s}
+.card div+div{padding:16px 22px 22px}
+.card h2{margin:0 0 6px;font-size:1.45rem;letter-spacing:-.02em;line-height:1.2}
+.card p{margin:0;color:var(--soft);font-size:.98rem}
+footer{margin-top:36px;color:var(--soft);font-size:.92rem}
+footer a,article a{color:inherit}
+article.doc{overflow-wrap:break-word}
+article.doc h2{font-size:1.8rem;line-height:1.15;margin:36px 0 12px}
+article.doc img{max-width:100%;width:auto;margin:12px 0}
+pre{overflow-x:auto;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:.82rem;line-height:1.45}
+pre.out{border-style:dashed}
+code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.92em}
+.scroll{overflow-x:auto}
+td{border:1px solid var(--line);padding:4px 10px}
+summary{cursor:pointer;font-weight:700}
+article{max-width:760px}
+article h1{font-size:clamp(2.2rem,7vw,3.8rem);line-height:1.02}
+article img{display:block;width:100%;height:auto;border-radius:14px;background:#fff;margin:0 0 24px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+@media (prefers-reduced-motion:reduce){.art svg{transition:none}.card:hover svg{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="tools"><a class="btn" href="index.html" data-t="up" style="margin-right:auto">← Neural net from scratch</a><button type="button" id="en" lang="en">EN</button><button type="button" id="es" lang="es">ES</button><button type="button" id="theme">&#9680;</button></div>
+<article class="doc"><h2>Neural Network from Scratch</h2>
+<p><img src="docs/img/network.png" alt="Training loss, decision boundary and loss landscape"></p>
+<p>A minimal implementation of a neural network trained from scratch using only NumPy. This project demonstrates the fundamental mechanics of deep learning: forward propagation, backpropagation, and gradient descent, without relying on high-level ML libraries like PyTorch or TensorFlow.</p>
+<h3>Features</h3>
+<ul><li><strong>Pure NumPy Implementation</strong>: All mathematical operations (forward/backward passes) are implemented using NumPy.</li><li><strong>Custom Dataset</strong>: Generates a 2D "moons" dataset for non-linear classification.</li><li><strong>Numerical Gradient Check</strong>: Includes a verification step to ensure analytic gradients match numerical approximations.</li><li><strong>Advanced Visualizations</strong>:</li><li><strong>Loss Curve</strong>: Monitors training progress.</li><li><strong>Decision Boundary</strong>: Visualizes how the network separates the classes.</li><li><strong>Loss Landscape (PCA Projection)</strong>: A 3D visualization of the loss surface. Since the weight space is high-dimensional, we use Principal Component Analysis (PCA) to project the weight trajectory onto the two most significant directions, providing a meaningful 2D/3D view of the optimization path.</li></ul>
+<h3>Mathematical Background</h3>
+<h4>1. Forward Pass</h4>
+<p>Two hidden layers of 16 units with <code class="math">\tanh</code>, and one output logit <code class="math">z</code>, with <code class="math">\hat{y} = \sigma(z)</code>:</p>
+<pre><code>a^{(l)} = \tanh(W^{(l)}a^{(l-1)} + b^{(l)})</code></pre>
+<h4>2. Loss Function (Binary Cross-Entropy)</h4>
+<pre><code>L = -\frac{1}{m} \sum_{i=1}^{m} [y^{(i)} \log(\hat{y}^{(i)}) + (1 - y^{(i)}) \log(1 - \hat{y}^{(i)})]</code></pre>
+<h4>3. Backpropagation</h4>
+<p>We compute the gradients of the loss with respect to each parameter using the chain rule:</p>
+<pre><code>\frac{\partial L}{\partial W^{(l)}} = \frac{\partial L}{\partial a^{(l)}} \cdot \frac{\partial a^{(l)}}{\partial z^{(l)}} \cdot \frac{\partial z^{(l)}}{\partial W^{(l)}}</code></pre>
+<h4>4. PCA Projection for Landscape</h4>
+<p>To visualize the loss landscape in a high-dimensional weight space:</p>
+<ol><li>Collect the weight vector of every training step.</li><li>Compute the two principal directions of that trajectory with an SVD.</li><li>Evaluate the loss on the plane through the final weights spanned by those directions.</li><li>Draw the projection of each step on that surface. It is a projection: the title shows how much of the path variance the plane keeps.</li></ol>
+<h3>Installation</h3>
+<p>Ensure you have Python 3.x installed. It is recommended to use a virtual environment.</p>
+<pre><code>python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt</code></pre>
+<h3>Usage</h3>
+<p>Run the training and visualization script:</p>
+<pre><code>python main.py</code></pre>
+<p>To save the resulting plots to a file:</p>
+<pre><code>python main.py --save results.png</code></pre>
+<h3>Technologies Used</h3>
+<ul><li><strong>Python</strong>: Core programming language.</li><li><strong>NumPy</strong>: Numerical computing and matrix operations.</li><li><strong>Matplotlib</strong>: Data visualization and 3D plotting.</li></ul>
+<h3>Training challenges notebook (in Spanish)</h3>
+<p><a href="notebook.html"><code>retos.ipynb</code></a> is written <strong>in Spanish</strong> and comes <strong>blank</strong>, for you to solve. It has five challenges: the forward pass, the loss, backpropagation, the training loop and a network shape that separates two spirals. Each one is checked automatically, and the last cell renders a film of the network learning.</p>
+<pre><code>jupyter lab retos.ipynb</code></pre>
+<p><strong>⚠️ Spoiler warning:</strong> <a href="soluciones.py"><code>soluciones.py</code></a> has the answers to all five challenges, and <code>main.py</code> is a complete solution of the same network. Try the notebook before opening them.</p>
+<p>Tests (they run the notebook blank and with the solutions filled in, and check that typical mistakes are caught):</p>
+<pre><code>python tests/test_retos.py</code></pre></article>
+</div>
+<script>
+const T={"en": {"h": "Neural net from scratch", "p": "Forward pass, backpropagation and gradient descent in plain NumPy, with a notebook of challenges (in Spanish).", "how": "This one runs in Python, not in the browser. You can read all of it here. The challenge notebook comes blank, for you to solve.", "spoiler": "⚠️ Spoiler: the answers are in soluciones.py (and main.py). They are folded away under “Browse the code”.", "nb": "Challenge notebook (Spanish)", "readme": "Read how it works", "code": "Browse the code", "back": "← Demos", "alt": "Training loss, decision boundary and loss landscape", "up": "← Neural net from scratch"}, "es": {"h": "Red neuronal desde cero", "p": "Propagación, retropropagación y descenso de gradiente en NumPy, con un cuaderno de retos.", "how": "Este se ejecuta en Python, no en el navegador. Aquí puedes leerlo entero. El cuaderno de retos está en blanco, para que lo resuelvas.", "spoiler": "⚠️ Spoiler: las respuestas están en soluciones.py (y main.py). En «Ver el código» aparecen plegadas.", "nb": "Cuaderno de retos", "readme": "Cómo funciona (en inglés)", "code": "Ver el código", "back": "← Demos", "alt": "Pérdida, frontera de decisión y paisaje de pérdida", "up": "← Red neuronal desde cero"}};
+const root=document.documentElement;
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function setLang(l){
+  root.lang=l;
+  for(const e of document.querySelectorAll("[data-t]"))e.textContent=T[l][e.dataset.t];
+  for(const k of ["en","es"])document.getElementById(k).setAttribute("aria-pressed",k===l);
+  document.getElementById("theme").setAttribute("aria-label",l==="es"?"Cambiar tema":"Switch theme");
+}
+for(const k of ["en","es"])document.getElementById(k).onclick=()=>{setLang(k);save("pg-lang",k)};
+document.getElementById("theme").onclick=()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";save("pg-theme",root.dataset.theme);
+};
+let lang=null;try{lang=localStorage.getItem("pg-lang")}catch(e){}
+setLang(lang==="es"||lang==="en"?lang:navigator.language.startsWith("es")?"es":"en");
+</script>
+</body>
+</html>

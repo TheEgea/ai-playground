@@ -1,0 +1,7 @@
+numpy
+matplotlib
+pillow
+jupyterlab
+ipykernel
+nbformat
+nbclient

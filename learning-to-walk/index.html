@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Copyright 2026 Eloi Egea (https://github.com/TheEgea). PolyForm Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Learning to Walk</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🦿</text></svg>">
+<style>
+:root{--bg:#f4efe6;--panel:#fffdf8;--ink:#1e2433;--mut:#6b7185;--line:#e2dccd;--acc:#e8552d;--acc2:#1f8a86;--sky1:#bfe0ef;--sky2:#fbe9cf;--far:#a9c4c2;--mid:#86aca6;--soil:#6d5a47;--grass:#4f9a62;--ghost:rgba(40,60,90,.20)}
+:root[data-theme=dark]{--bg:#0e1220;--panel:#171d30;--ink:#e9ecf5;--mut:#949cb5;--line:#2a3350;--acc:#ff7a4d;--acc2:#4fd1c5;--sky1:#10162e;--sky2:#3a2a52;--far:#252c4c;--mid:#1d2440;--soil:#2a2233;--grass:#3f8f74;--ghost:rgba(170,195,255,.17)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:12px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) 320px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(20px,4vw,28px);margin:0;letter-spacing:-.02em;font-weight:800}
+h1 b{color:var(--acc)}
+.sub{color:var(--mut);flex:1 1 220px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:0 0 8px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 11px;min-height:36px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.primary{background:var(--acc2);border-color:var(--acc2);color:var(--bg);font-weight:700}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row>button{flex:1 1 auto}
+#stage{position:relative;padding:0;overflow:hidden}
+#world{display:block;width:100%;height:min(58vh,480px)}
+#hud{position:absolute;left:10px;top:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;max-width:calc(100% - 16px)}
+.pill{background:color-mix(in srgb,var(--panel) 82%,transparent);border-radius:99px;padding:3px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill b{font-size:15px}
+#gait,#chart,#brain,#matrix{display:block;width:100%}
+#brain{height:470px;margin-top:6px}
+#gait{height:74px}#chart{height:170px}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+label.s{display:grid;grid-template-columns:96px 1fr 40px;gap:8px;align-items:center;color:var(--mut);margin:4px 0}
+label.s output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:28px}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}
+p.note{color:var(--mut);margin:8px 0 0;font-size:13px}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px}
+#status{min-height:1.4em;color:var(--mut);margin-top:8px}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}#world{height:46vh;min-height:250px}label.s{grid-template-columns:90px 1fr 36px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Learning <b>to Walk</b></h1>
+  <span class="sub" data-t="sub"></span>
+  <a class="pg-back" href="../index.html" title="AI playground" aria-label="Back to all demos" style="display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:4px 11px;margin-right:4px;border:1px solid;border-radius:999px;color:inherit;font:600 14px/1 system-ui,sans-serif;text-decoration:none;white-space:nowrap;vertical-align:middle;min-width:36px">&#8592;<span>&nbsp;Demos</span></a><style>@media (max-width:600px){.pg-back span{display:none}}</style><button id="lang" aria-label="Language">ES</button>
+  <button id="theme" aria-label="Theme">◐</button>
+</header>
+<div class="col">
+  <section class="card" id="stage"><canvas id="world"></canvas><div id="hud"></div></section>
+  <section class="card">
+    <div class="row" id="speeds">
+      <button id="pause" aria-label="Pause">⏸</button>
+      <button data-sp="1" aria-pressed="true">1×</button><button data-sp="2">2×</button><button data-sp="5">5×</button><button data-sp="0">⚡ Turbo</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button class="primary" id="scratch" data-t="scratch"></button>
+      <button class="primary" id="trained" data-t="trained"></button>
+      <button id="champ" data-t="champ" aria-pressed="false"></button>
+    </div>
+    <div id="status" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2 data-t="brainT"></h2>
+    <div class="row" id="legs"></div>
+    <canvas id="brain" role="img"></canvas>
+    <p class="note" data-t="brainN"></p>
+    <details><summary data-t="matrixT"></summary><canvas id="matrix" role="img"></canvas><p class="note" data-t="matrixN"></p></details>
+  </section>
+  <section class="card">
+    <h2 data-t="chartT"></h2><canvas id="chart"></canvas>
+    <div class="note"><span class="key" style="background:var(--acc)"></span><span data-t="best"></span><span class="key" style="background:var(--acc2)"></span><span data-t="avg"></span></div>
+  </section>
+  <section class="card">
+    <h2 data-t="gaitT"></h2><canvas id="gait"></canvas>
+    <p class="note" data-t="gaitN"></p>
+  </section>
+</div>
+<div class="col">
+  <section class="card">
+    <h2 data-t="bodyT"></h2>
+    <div class="row" id="bodies"></div>
+    <details id="designer"><summary data-t="design"></summary>
+      <div class="row"><button data-kind="upright" data-t="upright"></button><button data-kind="flat" data-t="flat4"></button></div>
+      <div id="sliders"></div>
+      <button class="primary" id="apply" data-t="apply" style="width:100%"></button>
+      <p class="note" data-t="designN"></p>
+    </details>
+  </section>
+  <section class="card">
+    <h2 data-t="terrT"></h2>
+    <div class="row" id="terrains"></div>
+    <label class="s"><span data-t="level"></span><input type="range" id="level" min="0" max="100" value="50"><output id="levelO">50%</output></label>
+    <p class="note" data-t="terrN"></p>
+  </section>
+  <section class="card">
+    <h2 data-t="evoT"></h2>
+    <label class="s"><span data-t="pop"></span><input type="range" id="pop" min="20" max="300" step="10"><output id="popO"></output></label>
+    <details><summary data-t="how"></summary>
+      <p class="note" data-t="how1"></p><p class="note" data-t="how2"></p><p class="note" data-t="how3"></p>
+    </details>
+  </section>
+</div>
+</main>
+<script id="sim">
+/* Physics + controller + evolution. Shared by the page, the worker and the pre-trainer. */
+const Sim = (() => {
+const DT = 1/60, SUB = 10, H = DT/SUB, G = 9.81, MU = 1.1, T_END = 12, STEPS = T_END*60|0;
+const PRESETS = {
+  walker: {kind:'upright', pairs:1, thigh:.46, shin:.46, torso:.62, foot:.30, knee:1,  power:1},
+  ostrich:{kind:'upright', pairs:1, thigh:.42, shin:.62, torso:.46, foot:.34, knee:-1, power:1},
+  dog:    {kind:'flat',    pairs:2, thigh:.34, shin:.36, torso:.90, foot:0,   knee:1,  power:1},
+  insect: {kind:'flat',    pairs:3, thigh:.28, shin:.34, torso:1.30,foot:0,   knee:1,  power:1}
+};
+
+/* ---------- body ---------- */
+function build(s){
+  const P=[], B=[], M=[], legs=[], core=[], skel=[];
+  const pt=(x,y,m,r,fatal)=>(P.push({x,y,m,r,fatal:!!fatal}), P.length-1);
+  const bone=(a,b,draw,side)=>{B.push([a,b,Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y)]); if(draw) skel.push({a,b,side:side||0,t:draw});};
+  const ang=(a,p,c)=>{const u=Math.atan2(P[a].y-P[p].y,P[a].x-P[p].x), v=Math.atan2(P[c].y-P[p].y,P[c].x-P[p].x); return wrap(v-u);};
+  const motor=(a,p,c,range,torque)=>{M.push({a,p,c,rest:ang(a,p,c),range,torque:torque*s.power}); return M.length-1;};
+  const bend=.22, hipY = (s.thigh+s.shin)*Math.cos(bend) + (s.kind==='upright'?.08:.04);
+  const kneeAt=(x)=>[x+s.knee*s.thigh*Math.sin(bend), hipY-s.thigh*Math.cos(bend)];
+  let ref;
+  if(s.kind==='upright'){
+    const hip=pt(0,hipY,16,.09,true), top=pt(.02,hipY+s.torso,18,.15,true);
+    core.push(hip,top); bone(hip,top,'torso'); ref=[hip,top];
+    for(let side=0;side<2;side++){
+      const [kx,ky]=kneeAt(0), ax=kx-s.knee*s.shin*Math.sin(bend), ay=ky-s.shin*Math.cos(bend);
+      const k=pt(kx,ky,5,.06), a=pt(ax,ay,3,.05), heel=pt(ax-s.foot*.32,ay-.05,1.2,.035), toe=pt(ax+s.foot*.68,ay-.05,1.2,.035);
+      bone(hip,k,'leg',side); bone(k,a,'leg',side); bone(a,toe,'foot',side); bone(a,heel,'foot',side); bone(heel,toe,'foot',side);
+      legs.push({type:0, off:side*Math.PI, feet:[heel,toe], knee:k, side,
+        j:[motor(top,hip,k,.85,260), motor(hip,k,a,.85,220), motor(k,a,toe,.55,130)]});
+    }
+  } else {
+    const n=s.pairs, hips=[], tops=[];
+    for(let i=0;i<n;i++){ hips.push(pt(-s.torso/2+s.torso*i/(n-1),hipY,9,.08,true)); core.push(hips[i]); }
+    for(let i=0;i<n-1;i++){ tops.push(pt((P[hips[i]].x+P[hips[i+1]].x)/2,hipY+.2,5,.07,true)); core.push(tops[i]); }
+    for(let i=0;i<n-1;i++){ bone(hips[i],hips[i+1],'torso'); bone(hips[i],tops[i],'frame'); bone(hips[i+1],tops[i],'frame'); if(i) { bone(tops[i-1],tops[i],'frame'); } }
+    const f=hips[n-1], head=pt(P[f].x+.3,hipY+.27,4,.12,true); core.push(head); bone(f,head,'neck'); bone(tops[n-2],head,'frame');
+    ref=[hips[0],f];
+    for(let i=0;i<n;i++) for(let side=0;side<2;side++){
+      const h=hips[i], [kx,ky]=kneeAt(P[h].x), k=pt(kx,ky,2.2,.05), a=pt(kx-s.knee*s.shin*Math.sin(bend), ky-s.shin*Math.cos(bend),1.4,.05);
+      bone(h,k,'leg',side); bone(k,a,'leg',side);
+      const nb = i<n-1 ? hips[i+1] : hips[i-1];
+      legs.push({type:i, off:side*Math.PI, pair:i, feet:[a], knee:k, side, j:[motor(nb,h,k,.7,110), motor(h,k,a,.7,80)]});
+    }
+  }
+  const types = s.kind==='upright'?1:s.pairs, jpl = legs[0].j.length;
+  const nIn = 12 + 2*jpl;                       // inputs per leg
+  const nW = nIn*jpl*types;                     // shared left/right
+  return {spec:s,P,B,M,legs,core,skel,ref,types,jpl,nIn,nW,nGenes:nW+1+types-1, hipY,
+          upright:s.kind==='upright', rest0:Math.atan2(P[ref[1]].y-P[ref[0]].y, P[ref[1]].x-P[ref[0]].x)};
+}
+function wrap(a){ while(a>Math.PI)a-=2*Math.PI; while(a<-Math.PI)a+=2*Math.PI; return a; }
+
+/* ---------- terrain ---------- */
+function terrain(type, level){
+  const x0=2.2, L=level;                 // level 0..1, flat run-up before x0
+  return x=>{
+    const d=x-x0; if(d<=0) return 0;
+    switch(type){
+      case 'up':     return d*.25*L*Math.min(1,d);
+      case 'down':   return -d*.25*L*Math.min(1,d);
+      case 'stairs': return Math.floor(d/.9+1)*.13*L;
+      case 'bumps':  return L*(.10*Math.sin(d*2.6)+.05*Math.sin(d*5.9+1))*Math.min(1,d);
+      default:       return 0;
+    }
+  };
+}
+
+/* ---------- creature ---------- */
+function create(body, genes, ground, noise, secs){
+  const n=body.P.length, c={body,genes,ground,maxSteps:(secs||T_END)*60,t:0,step:0,alive:true,done:false,
+    x:new Float64Array(n),y:new Float64Array(n),px:new Float64Array(n),py:new Float64Array(n),w:new Float64Array(n),
+    touch:new Uint8Array(n), cmd:new Float64Array(body.M.length), tgt:new Float64Array(body.M.length),
+    legs:body.legs.map(()=>({contact:1,air:0,lift:0,lastX:null,steps:0,adv:0})),
+    slip:0, flight:0, turn:[-1,-1,-1], energy:0, wobble:0, dist:0, maxDist:0, fitness:0, vx:0, vy:0, om:0, prevAng:body.rest0};
+  body.P.forEach((p,i)=>{
+    const jx = noise ? (noise()-.5)*.012 : 0, jy = noise ? noise()*.008 : 0;
+    c.x[i]=c.px[i]=p.x+jx; c.y[i]=c.py[i]=p.y+jy; c.w[i]=1/p.m;
+  });
+  c.x0 = coreX(c);
+  return c;
+}
+function coreX(c){ let s=0; for(const i of c.body.core) s+=c.x[i]; return s/c.body.core.length; }
+function coreY(c){ let s=0; for(const i of c.body.core) s+=c.y[i]; return s/c.body.core.length; }
+
+const IN = new Float64Array(24);
+function think(c){
+  const b=c.body, g=c.genes, [r0,r1]=b.ref;
+  const ang=Math.atan2(c.y[r1]-c.y[r0], c.x[r1]-c.x[r0]), lean=wrap(ang-b.rest0);
+  const om=wrap(ang-c.prevAng)/DT; c.prevAng=ang; c.om+=(om-c.om)*.3;
+  const cx=coreX(c), cy=coreY(c), gy=c.ground(cx);
+  const height = cy-gy-b.hipY, ahead = c.ground(cx+.55)-gy;
+  const freq = 1.35*Math.exp(.45*Math.tanh(g[b.nW]));
+  const phase = c.t*freq*2*Math.PI;
+  for(let li=0; li<b.legs.length; li++){
+    const leg=b.legs[li], other=b.legs[li^1];
+    let ph = phase+leg.off; if(leg.type>0) ph += Math.PI*g[b.nW+leg.type];
+    IN[0]=1; IN[1]=Math.sin(ph); IN[2]=Math.cos(ph); IN[3]=Math.sin(2*ph); IN[4]=Math.cos(2*ph);
+    IN[5]=lean*2.5; IN[6]=c.om*.3; IN[7]=(c.vx-.8)*.7; IN[8]=height*3; IN[9]=ahead*4;
+    IN[10]=c.legs[li].contact; IN[11]=c.legs[li^1].contact;
+    for(let k=0;k<b.jpl;k++){
+      const m=b.M[leg.j[k]], o=b.M[other.j[k]];
+      IN[12+2*k]=jointDev(c,m); IN[13+2*k]=jointDev(c,o);
+    }
+    const base=leg.type*b.nIn*b.jpl;
+    const seen=c.watch ? (c.trace||(c.trace=[]))[li]={in:IN.slice(0,b.nIn), out:[], base} : null;
+    for(let k=0;k<b.jpl;k++){
+      let s=0; const off=base+k*b.nIn;
+      for(let i=0;i<b.nIn;i++) s+=g[off+i]*IN[i];
+      c.tgt[leg.j[k]]=Math.tanh(s);
+      if(seen) seen.out.push(c.tgt[leg.j[k]]);
+    }
+  }
+}
+function jointDev(c,m){
+  const u=Math.atan2(c.y[m.a]-c.y[m.p], c.x[m.a]-c.x[m.p]), v=Math.atan2(c.y[m.c]-c.y[m.p], c.x[m.c]-c.x[m.p]);
+  return wrap(v-u-m.rest)/m.range;
+}
+
+function substep(c){
+  const b=c.body, {x,y,px,py,w}=c, n=x.length, H2=H*H;
+  for(let i=0;i<n;i++){
+    const vx=(x[i]-px[i])*.9995, vy=(y[i]-py[i])*.9995;
+    px[i]=x[i]; py[i]=y[i]; x[i]+=vx; y[i]+=vy-G*H2;
+  }
+  // joint motors: torque-limited angle constraint (internal forces only, momentum is conserved)
+  for(let k=0;k<b.M.length;k++){
+    const m=b.M[k], a=m.a, p=m.p, d=m.c;
+    const ux=x[a]-x[p], uy=y[a]-y[p], vx=x[d]-x[p], vy=y[d]-y[p];
+    const lu=ux*ux+uy*uy, lv=vx*vx+vy*vy;
+    const err=wrap(Math.atan2(vy,vx)-Math.atan2(uy,ux)-(m.rest+m.range*c.cmd[k]));
+    const gax=uy/lu, gay=-ux/lu, gcx=-vy/lv, gcy=vx/lv, gpx=-gax-gcx, gpy=-gay-gcy;
+    const den=w[a]*(gax*gax+gay*gay)+w[d]*(gcx*gcx+gcy*gcy)+w[p]*(gpx*gpx+gpy*gpy);
+    let l=-err/(den+ .00004/(H2*60));
+    const max=m.torque*H2; if(l>max)l=max; else if(l<-max)l=-max;
+    x[a]+=w[a]*gax*l; y[a]+=w[a]*gay*l; x[d]+=w[d]*gcx*l; y[d]+=w[d]*gcy*l; x[p]+=w[p]*gpx*l; y[p]+=w[p]*gpy*l;
+    c.energy+=Math.abs(l*err)/H2;
+  }
+  for(let it=0;it<3;it++) for(let k=0;k<b.B.length;k++){
+    const [i,j,L]=b.B[k], dx=x[j]-x[i], dy=y[j]-y[i], d=Math.sqrt(dx*dx+dy*dy)||1e-9, f=(d-L)/d/(w[i]+w[j]);
+    x[i]+=dx*f*w[i]; y[i]+=dy*f*w[i]; x[j]-=dx*f*w[j]; y[j]-=dy*f*w[j];
+  }
+  // ground contact with Coulomb friction
+  for(let i=0;i<n;i++){
+    const r=b.P[i].r, gy=c.ground(x[i]);
+    if(y[i]-r>=gy){ continue; }
+    let nx=0, ny=1, d=gy+r-y[i];
+    const gl=c.ground(x[i]-.03), gr=c.ground(x[i]+.03), sl=(gr-gl)/.06;
+    if(Math.abs(sl)<1){ const il=1/Math.sqrt(1+sl*sl); nx=-sl*il; ny=il; d*=il; }
+    else { // step face: push back horizontally if that is the shorter way out
+      const before=c.ground(px[i]);
+      if(sl>0 && py[i]-r<gy-.04 && before+r<=py[i]+.01){ x[i]=px[i]; c.touch[i]=1; continue; }
+    }
+    x[i]+=nx*d; y[i]+=ny*d; c.touch[i]=1;
+    const tx=ny, ty=-nx, vt=(x[i]-px[i])*tx+(y[i]-py[i])*ty, lim=MU*d;
+    const cut = Math.abs(vt)<=lim ? vt : Math.sign(vt)*lim*.85;
+    x[i]-=tx*cut; y[i]-=ty*cut;
+  }
+}
+
+function step(c){
+  if(c.done) return;
+  const b=c.body, rate=7*DT;
+  think(c);
+  for(let k=0;k<b.M.length;k++){
+    let d=(c.tgt[k]-c.cmd[k])*.35; const lim=rate/b.M[k].range; d=d>lim?lim:d<-lim?-lim:d; c.cmd[k]+=d;
+  }
+  const bx=coreX(c), by=coreY(c);
+  c.touch.fill(0);
+  const before = b.legs.map(l=>l.feet.map(i=>c.x[i]));
+  for(let s=0;s<SUB;s++) substep(c);
+  c.t+=DT; c.step++;
+  const cx=coreX(c); c.vx+=((cx-bx)/DT-c.vx)*.15; c.vy+=((coreY(c)-by)/DT-c.vy)*.15;
+  // gait bookkeeping: a step = foot leaves the ground, rises, lands further ahead
+  b.legs.forEach((leg,li)=>{
+    const s=c.legs[li]; let on=0, fx=0, clear=9;
+    leg.feet.forEach((i,k)=>{
+      fx+=c.x[i]/leg.feet.length;
+      clear=Math.min(clear, c.y[i]-b.P[i].r-c.ground(c.x[i]));
+      if(c.touch[i]){ on=1; if(s.contact) c.slip+=Math.abs(c.x[i]-before[li][k])/leg.feet.length/b.legs.length; }
+    });
+    if(s.lastX===null) s.lastX=fx;
+    if(!on){ s.air+=DT; s.lift=Math.max(s.lift,clear); }
+    else {
+      if(s.air>.08 && s.lift>.035){
+        // a real step: further than before, AHEAD of the partner leg, and taking turns with it (no hopping on both feet)
+        const o=b.legs[li^1].feet, ox=o.reduce((a,i)=>a+c.x[i],0)/o.length, pair=li>>1, adv=fx-s.lastX;
+        if(adv>.06 && fx>ox+.07 && c.turn[pair]!==li){ s.adv+=Math.min(adv,1.4); s.steps++; c.turn[pair]=li; }
+        s.lastX=fx; }
+      s.air=0; s.lift=0;
+    }
+    s.contact=on;
+  });
+  if(!c.legs.some(l=>l.contact)) c.flight+=DT;
+  const [r0,r1]=b.ref, lean=wrap(Math.atan2(c.y[r1]-c.y[r0], c.x[r1]-c.x[r0])-b.rest0);
+  c.wobble+=(lean*lean + c.vy*c.vy*.15)*DT;
+  let fell = Math.abs(lean)>(b.upright?1:.9) || coreY(c)-c.ground(cx) < (b.upright?b.hipY*.78:b.hipY*.5);
+  for(let i=0;i<b.P.length;i++) if(b.P[i].fatal && c.touch[i]) fell=true;
+  if(!Number.isFinite(cx)) fell=true;
+  if(!fell){ c.dist=cx-c.x0; c.maxDist=Math.max(c.maxDist,c.dist); }
+  if(fell){ c.alive=false; c.done=true; }
+  if(c.step>=c.maxSteps) c.done=true;
+  c.fitness=score(c);
+}
+/* Distance only counts as far as real steps back it up: sliding and buzzing earn nothing. */
+function score(c){
+  const adv=c.legs.reduce((a,l)=>a+l.adv,0)/c.legs.length;
+  const walked=Math.min(c.dist, adv*1.1+.25, .5+1.35*c.t);   // no bonus for reckless sprinting
+  return walked - (c.body.upright?.9:.3)*c.flight - .35*c.slip + .35*c.t - .12*c.wobble - .00002*c.energy/(c.body.upright?1:1.5);
+}
+function run(body, genes, ground, noise, secs){ const c=create(body,genes,ground,noise,secs); while(!c.done) step(c); return c; }
+
+/* ---------- evolution (diagonal Gaussian search, elite recombination) ---------- */
+function rng(seed){ let a=seed>>>0; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function gauss(r){ return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r()); }
+function newSearch(body, mean, std){
+  const s={mean:new Float64Array(body.nGenes), std:new Float64Array(body.nGenes).fill(std||.3), best:null, gen:0};
+  if(mean) s.mean.set(mean);
+  return s;
+}
+function sample(s, n, r){
+  const out=[];
+  for(let k=0;k<n;k++){
+    if(k===0 && s.best){ out.push(s.best.slice()); continue; }
+    if(k===1){ out.push(s.mean.slice()); continue; }
+    const g=new Float64Array(s.mean.length);
+    for(let i=0;i<g.length;i++) g[i]=s.mean[i]+s.std[i]*gauss(r);
+    out.push(g);
+  }
+  return out;
+}
+function update(s, pop, fit, floor){
+  const order=fit.map((f,i)=>i).sort((a,b)=>fit[b]-fit[a]);
+  const mu=Math.max(4,Math.round(pop.length*.16)), wts=[]; let sum=0;
+  for(let i=0;i<mu;i++){ wts.push(Math.log(mu+.5)-Math.log(i+1)); sum+=wts[i]; }
+  for(let j=0;j<s.mean.length;j++){
+    let m=0,v=0; const old=s.mean[j];
+    for(let i=0;i<mu;i++){ const g=pop[order[i]][j], w=wts[i]/sum; m+=w*g; v+=w*(g-old)*(g-old); }
+    s.mean[j]=m; s.std[j]=Math.min(.8, Math.max(floor||.04, .7*s.std[j]+.3*Math.sqrt(v)));
+  }
+  s.best=pop[order[0]].slice(); s.gen++;
+  return order[0];
+}
+return {DT,STEPS,T_END,PRESETS,build,terrain,create,step,run,rng,gauss,newSearch,sample,update,coreX,coreY};
+})();
+
+</script>
+<script id="weights" type="application/json">{"walker":{"fit":30.007157290570568,"dist":28.044081072227957,"genes":[0.0006,0.3005,0.0215,0.051,0.0008,-0.2994,-0.0369,0.1273,-0.1499,-0.0078,-0.0024,0.0368,0.2775,-0.0827,0.0045,-0.0621,-0.153,-0.2436,-0.0863,-0.0588,-0.2779,0.1181,-0.0227,0.0035,0.1317,-0.353,0.0453,0.192,-0.1339,-0.0575,-0.0825,0.0637,-0.0163,0.0617,-0.1905,-0.0151,0.2049,0.3238,0.2384,0.0612,0.113,0.3721,0.0546,-0.4134,0.1589,-0.065,0.1151,0.0133,0.0166,-0.0959,-0.1508,-0.0502,0.2755,-0.0319,-0.2384]},"ostrich":{"fit":24.593224093501846,"dist":22.99711836971843,"genes":[0.072,0.1798,-0.1084,0.065,0.0345,-0.2378,0.0339,0.2294,-0.2383,-0.0004,-0.0307,-0.08,0.1611,-0.1743,0.0535,-0.1761,-0.2943,-0.1691,-0.1104,0.1315,-0.0278,0.1242,0.0834,0.0377,0.1124,-0.5186,0.0633,0.0627,-0.0992,0.0675,0.0314,0.1413,-0.1105,-0.0889,-0.2381,-0.248,0.1122,0.2532,0.3176,-0.0076,0.1055,0.4161,0.0765,-0.5276,0.3413,-0.206,0.1061,-0.0679,0.0316,-0.1952,-0.2938,-0.1699,0.2195,-0.1453,-0.2548]},"dog":{"fit":31.150741767866737,"dist":27.97129153308591,"genes":[-0.0824,0.1309,-0.069,-0.0194,0.0467,-0.1343,-0.0179,0.0155,0.1266,-0.2688,-0.0485,0.0236,0.5024,-0.3756,-0.3314,0.049,-0.2936,-0.3864,0.2162,-0.0778,0.2398,-0.3384,-0.1499,0.0364,-0.2422,-0.1087,-0.1882,0.0509,0.0192,0.3464,0.1878,0.0652,-0.0879,0.1736,-0.3036,-0.0954,0.388,0.317,-0.26,-0.1359,0.1687,0.1976,-0.0662,0.1241,0.983,-0.3428,0.0659,0.0357,-0.2318,-0.5031,0.3525,-0.1838,-0.5953,-0.2466,-0.0769,0.056,-0.5366,0.1894,-0.0664,-0.3964,-0.4256,0.8788,-0.1157,0.0104,-0.4786,0.1017]},"insect":{"fit":30.96755679755281,"dist":30.4853962755883,"genes":[-0.1318,0.1481,-0.1212,-0.1281,-0.0431,-0.179,-0.0973,-0.0833,0.1211,-0.2525,-0.1031,0.0077,0.5452,-0.2922,-0.2367,0.0509,-0.2487,-0.3233,0.2718,-0.0913,0.1251,-0.3501,-0.1378,-0.0716,-0.3369,0.1543,-0.084,-0.031,0.0617,0.4223,0.3773,0.1596,-0.0257,0.1763,-0.1858,0.1068,0.2481,0.2754,-0.356,-0.0539,0.0288,0.1079,0.0661,0.072,0.8383,-0.3166,0.1816,-0.16,-0.4728,-0.5771,0.3029,-0.1726,-0.4027,-0.121,-0.0893,0.048,-0.5751,0.2248,-0.2296,-0.3913,-0.3704,0.7631,0.0112,0.1881,0.0878,0.1592,-0.2268,0.0117,0.0996,-0.1191,0.0318,0.1031,0.1549,-0.393,0.0565,0.1214,0.6696,-0.476,-0.0603,0.258,-0.2938,-0.401,0.2828,-0.0321,0.2913,-0.2422,-0.0034,0.1512,-0.1485,-0.2671,-0.2927,-0.066,0.0588,0.4297,0.2292,0.0675,-0.2364,0.1528,-0.0891]}}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), W=JSON.parse($('weights').textContent);
+const T={
+en:{sub:'Creatures that start by falling over and evolve their way to walking.',scratch:'↺ Start from zero',trained:'★ Load pre-trained',champ:'👑 Champion only',
+ chartT:'Distance walked per generation',best:'best',avg:'population average',gaitT:'Footfalls of the leader',gaitN:'A dark bar means that foot is on the ground. Walking shows bars taking turns; buzzing or sliding shows up as a mess or one solid line.',
+ bodyT:'Body',design:'Design your own body',upright:'On two legs',flat4:'On four or six legs',apply:'Build this body',designN:'A new shape needs a new brain, so it starts from zero.',
+ terrT:'Terrain',level:'Difficulty',terrN:'Change it mid-training and watch the population adapt. The first metres are always flat.',
+ evoT:'Evolution',pop:'Population',how:'How does it work?',
+ how1:'Each creature has motors at its joints and a tiny one-layer neural network. It senses a rhythm clock, its own tilt, speed, joint angles, foot contacts and the ground just ahead. Left and right legs share the same weights, half a cycle apart.',
+ how2:'Every generation all creatures try for 12 seconds. The best ones are averaged into the next guess and mutated again. A creature that falls is out.',
+ how3:'Anti-cheating: distance only counts as far as real steps (foot lifted, planted further ahead) back it up, and sliding feet are penalised. It is a simple 2D physics toy, so gaits can look odd: hops, skips and shuffly trots do appear.',
+ walker:'Walker',ostrich:'Ostrich',dog:'Dog',insect:'Six legs',custom:'Custom',flat:'Flat',up:'Uphill',down:'Downhill',stairs:'Stairs',bumps:'Bumps',
+ thigh:'Thigh',shin:'Shin',torso:'Body length',foot:'Foot',power:'Strength',pairs:'Leg pairs',knee:'Knees',
+ gen:'Gen',alive:'standing',dist:'leader',rec:'record',steps:'steps',
+ sZero:'Random brains. Most will fall at once; give it a few dozen generations (Turbo helps).',sTr:'Pre-trained champion on flat ground, with small mutations around it. Training continues from here.',
+ brainT:'The brain of the leader, live',matrixT:'All the weights as numbers',
+ brainN:'No hidden layers: the inputs connect straight to one output per joint. Each output is tanh of the weighted sum of the inputs, and is the angle that joint tries to reach. Line width is the weight, brightness is what it is contributing right now; blue pushes up, orange pushes down. Both legs of a pair share the same weights.',
+ matrixN:'One row per input, one column per joint. These change when evolution finds a better creature.',
+ legL:'Left leg',legR:'Right leg',pair:'pair',inputs:'INPUTS',outputs:'OUTPUTS',
+ iN:['constant','clock sin','clock cos','clock sin ×2','clock cos ×2','body lean','turning speed','speed','height','ground ahead','this foot down','other foot down'],
+ jUp:['hip','knee','ankle'],jFlat:['hip','knee'],own:'angle',mate:'other leg',
+ sPause:'Paused.',sTurbo:'Turbo: evolving as fast as this device can. The view replays the latest champion.',sTerr:'Terrain changed. The population is adapting.',sNoTr:'No pre-trained brain for a custom body.',noData:'The chart fills in after the first generation.'},
+es:{sub:'Criaturas que empiezan cayéndose y acaban caminando por evolución.',scratch:'↺ Empezar de cero',trained:'★ Cargar entrenada',champ:'👑 Solo la campeona',
+ chartT:'Distancia caminada por generación',best:'la mejor',avg:'media de la población',gaitT:'Pisadas de la líder',gaitN:'Barra oscura = ese pie toca el suelo. Caminar se ve como barras que se turnan; vibrar o deslizarse se ve como un caos o una línea continua.',
+ bodyT:'Cuerpo',design:'Diseña tu propio cuerpo',upright:'A dos patas',flat4:'A cuatro o seis patas',apply:'Construir este cuerpo',designN:'Una forma nueva necesita un cerebro nuevo: empieza de cero.',
+ terrT:'Terreno',level:'Dificultad',terrN:'Cámbialo en pleno entrenamiento y mira cómo se adapta la población. Los primeros metros son siempre llanos.',
+ evoT:'Evolución',pop:'Población',how:'¿Cómo funciona?',
+ how1:'Cada criatura tiene motores en las articulaciones y una red neuronal diminuta de una capa. Percibe un reloj rítmico, su inclinación, velocidad, ángulos, contacto de los pies y el suelo que tiene delante. Las patas izquierda y derecha comparten pesos, desfasadas medio ciclo.',
+ how2:'En cada generación todas lo intentan durante 12 segundos. Las mejores se promedian en la siguiente apuesta y se vuelven a mutar. La que se cae queda eliminada.',
+ how3:'Contra las trampas: la distancia solo cuenta si la respaldan pasos de verdad (pie levantado y apoyado más adelante), y arrastrar los pies penaliza. Es un juguete de física 2D sencilla, así que los andares pueden ser raros: aparecen saltitos y trotes arrastrados.',
+ walker:'Bípedo',ostrich:'Avestruz',dog:'Perro',insect:'Seis patas',custom:'Propio',flat:'Llano',up:'Subida',down:'Bajada',stairs:'Escalones',bumps:'Baches',
+ thigh:'Muslo',shin:'Espinilla',torso:'Largo cuerpo',foot:'Pie',power:'Fuerza',pairs:'Pares patas',knee:'Rodillas',
+ gen:'Gen',alive:'en pie',dist:'líder',rec:'récord',steps:'pasos',
+ sZero:'Cerebros al azar. Casi todas caerán enseguida; dale unas decenas de generaciones (Turbo ayuda).',sTr:'Campeona pre-entrenada en llano, con pequeñas mutaciones alrededor. El entrenamiento sigue desde aquí.',
+ brainT:'El cerebro de la líder, en directo',matrixT:'Todos los pesos en números',
+ brainN:'No hay capas ocultas: las entradas van directas a una salida por articulación. Cada salida es la tanh de la suma ponderada de las entradas, y es el ángulo que esa articulación intenta alcanzar. El grosor de la línea es el peso y la intensidad, lo que aporta ahora mismo; azul empuja hacia arriba y naranja hacia abajo. Las dos patas de un par comparten los pesos.',
+ matrixN:'Una fila por entrada, una columna por articulación. Cambian cuando la evolución encuentra una criatura mejor.',
+ legL:'Pata izquierda',legR:'Pata derecha',pair:'par',inputs:'ENTRADAS',outputs:'SALIDAS',
+ iN:['constante','reloj sen','reloj cos','reloj sen ×2','reloj cos ×2','inclinación','velocidad de giro','velocidad','altura','suelo delante','este pie apoyado','otro pie apoyado'],
+ jUp:['cadera','rodilla','tobillo'],jFlat:['cadera','rodilla'],own:'ángulo',mate:'otra pata',
+ sPause:'En pausa.',sTurbo:'Turbo: evolucionando tan rápido como puede este dispositivo. La vista repite la última campeona.',sTerr:'Terreno cambiado. La población se está adaptando.',sNoTr:'No hay cerebro entrenado para un cuerpo propio.',noData:'La gráfica aparece tras la primera generación.'}};
+
+const store={get:k=>{try{return localStorage.getItem('ltw-'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('ltw-'+k,v)}catch(e){}}};
+let lang=store.get('lang')==='es'?'es':'en';
+let theme=store.get('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+const t=k=>T[lang][k];
+const small=matchMedia('(max-width:860px)').matches;
+
+/* ---------- state ---------- */
+let bodyName='walker', spec={...Sim.PRESETS.walker}, body=Sim.build(spec);
+let terrType='flat', level=.5, popN=small?80:150, speed=1, paused=false, champOnly=false, statusKey='sTr';
+let hist=[], record=0, epoch=0;
+let gen=null, pending=null, herd=[], ground=Sim.terrain('flat',0), gaitLog=[];
+
+/* ---------- evolution worker ---------- */
+const workerSrc=$('sim').textContent+`
+let s=null, body=null, ground=null, r=Sim.rng(Date.now()), epoch=-1, floor=.04, running=false;
+onmessage=e=>{const m=e.data;
+  if(m.cmd==='reset'){ epoch=m.epoch; body=Sim.build(m.spec); s=Sim.newSearch(body,m.mean,m.std); if(m.mean) s.best=Float64Array.from(m.mean); floor=m.floor; }
+  if(m.cmd==='terrain'){ epoch=m.epoch; if(s) for(let i=0;i<s.std.length;i++) s.std[i]=Math.max(s.std[i],.12); }
+  if(m.terr) ground=Sim.terrain(m.terr[0],m.terr[1]);
+  if(m.cmd==='gen'){ const pop=Sim.sample(s,m.pop,r), cs=pop.map(g=>Sim.run(body,g,ground));
+    const fit=cs.map(c=>c.fitness), best=Sim.update(s,pop,fit,floor);
+    let sum=0; for(const c of cs) sum+=Math.max(0,c.dist);
+    postMessage({epoch,gen:s.gen,pop,best,bestDist:cs[best].dist,avgDist:sum/cs.length,steps:cs[best].legs.reduce((a,l)=>a+l.steps,0)});
+  }
+};`;
+let worker, busy=false;
+function makeWorker(){
+  try{ worker=new Worker(URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'}))); }
+  catch(e){ const fake={postMessage:m=>setTimeout(()=>inner({data:m}),0)}; const inner=new Function('postMessage',workerSrc.replace('onmessage=','return '))(d=>fake.onmessage({data:d})); worker=fake; }
+  worker.onmessage=e=>{
+    busy=false; const m=e.data;
+    if(m.epoch!==epoch){ request(); return; }
+    if(speed===0){ record=Math.max(record,m.bestDist); addHist(m); gen=m; gtop=m.gen;
+      if(!herd.length||herd[0].done) replayChampion(); request(); }
+    else { pending=m; if(!gen||!herd.length) nextGeneration(); }
+  };
+}
+let gtop=0;
+function request(){ if(busy||paused) return; busy=true; worker.postMessage({cmd:'gen',pop:popN,terr:[terrType,level]}); }
+function addHist(m){ hist.push([m.bestDist,m.avgDist]); if(hist.length>600) hist=hist.filter((_,i)=>i%2); drawChart(); }
+function spawn(list){ ground=Sim.terrain(terrType,level); herd=list.map(g=>Sim.create(body,g,ground)); gaitLog=[]; camSnap=true; }
+function replayChampion(){ spawn([gen.pop[gen.best]]); }
+function nextGeneration(){
+  if(!pending) return false;
+  gen=pending; pending=null; gtop=gen.gen;
+  const cap=champOnly?1:(small?40:90), order=[gen.best];
+  for(let i=0;i<gen.pop.length&&order.length<cap;i++) if(i!==gen.best) order.push(i);
+  spawn(order.map(i=>gen.pop[i])); request(); return true;
+}
+function finishGeneration(){ if(gen){ record=Math.max(record,gen.bestDist); addHist(gen); } }
+
+/* brain to load: preset weights, or nothing */
+function reset(fromTrained){
+  const w=fromTrained&&W[bodyName]?W[bodyName].genes:null;
+  if(fromTrained&&!w) return;
+  epoch++; hist=[]; record=0; gtop=0; gen=null; pending=null;
+  statusKey=w?'sTr':'sZero';
+  worker.postMessage({cmd:'reset',epoch,spec,mean:w,std:w?.04:.35,floor:.03});
+  // show something immediately while the first generation is computed
+  const r=Sim.rng(epoch*977), s=Sim.newSearch(body,w,w?.04:.35), list=Sim.sample(s,champOnly?1:(small?30:60),r);
+  if(w) list[0]=Float64Array.from(w);
+  spawn(list); gen={gen:0,preview:true};
+  drawChart(); ui(); request();
+}
+function setTerrain(){
+  epoch++; pending=null; record=0; statusKey='sTerr';
+  if(gen) gen={gen:gtop,preview:true,pop:gen.pop,best:gen.best};
+  worker.postMessage({cmd:'terrain',epoch,terr:[terrType,level]});
+  if(herd.length) spawn(herd.map(c=>c.genes));
+  ui(); request();
+}
+function setBody(name,s){
+  bodyName=name; spec={...s}; body=Sim.build(spec); syncSliders();
+  reset(!!W[name]);
+}
+
+/* ---------- drawing ---------- */
+const cv=$('world'), cx=cv.getContext('2d');
+let cw=0,ch=0,camX=0,camY=0,camSnap=true,C={};
+function colors(){ const s=getComputedStyle(document.documentElement); for(const k of ['ink','mut','line','acc','acc2','sky1','sky2','far','mid','soil','grass','ghost','panel']) C[k]=s.getPropertyValue('--'+k).trim(); }
+function fit(c){ const d=Math.min(2,devicePixelRatio||1), w=c.clientWidth, h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d); }
+  const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0); return [w,h]; }
+function leader(){
+  // highlighted creature: the predicted champion (index 0 of the herd)
+  return herd[0];
+}
+function draw(){
+  [cw,ch]=fit(cv);
+  const L=leader(); if(!L) return;
+  const scale=Math.max(58,Math.min(150,Math.min(cw/5.2,ch/3.4)));
+  const tx=Sim.coreX(L), ty=ground(tx);
+  if(camSnap){camX=tx;camY=ty;camSnap=false;} else {camX+=(tx-camX)*.12; camY+=(ty-camY)*.08;}
+  const base=ch*.78, SX=x=>(x-camX)*scale+cw*.42, SY=y=>base-(y-camY)*scale;
+  const sky=cx.createLinearGradient(0,0,0,ch); sky.addColorStop(0,C.sky1); sky.addColorStop(1,C.sky2);
+  cx.fillStyle=sky; cx.fillRect(0,0,cw,ch);
+  cx.fillStyle=theme==='dark'?'#f5e9c8':'#fff3c4'; cx.beginPath(); cx.arc(cw*.82,ch*.2,22,0,7); cx.fill();
+  if(theme==='dark'){ cx.fillStyle='#ffffff'; for(let i=0;i<50;i++){ cx.globalAlpha=.15+(i%5)*.12; cx.fillRect(((i*173.3-camX*3)%cw+cw)%cw,(i*97.7)%(ch*.55),1.5,1.5);} cx.globalAlpha=1; }
+  for(const [col,par,amp,off] of [[C.far,.18,46,.60],[C.mid,.4,30,.72]]){
+    cx.fillStyle=col; cx.beginPath(); cx.moveTo(0,ch);
+    for(let x=0;x<=cw+12;x+=12){ const u=(x+camX*scale*par)/120; cx.lineTo(x,ch*off+Math.sin(u)*amp*.6+Math.sin(u*2.3+1)*amp*.3); }
+    cx.lineTo(cw,ch); cx.fill();
+  }
+  // ground
+  const x0=camX-cw*.42/scale-.2, x1=camX+cw*.58/scale+.2, dx=3/scale;
+  cx.beginPath(); cx.moveTo(SX(x0),ch+4);
+  for(let x=x0;x<=x1;x+=dx) cx.lineTo(SX(x),SY(ground(x)));
+  cx.lineTo(SX(x1),ch+4); cx.closePath(); cx.fillStyle=C.soil; cx.fill();
+  cx.strokeStyle=C.grass; cx.lineWidth=6; cx.lineJoin='round'; cx.beginPath();
+  for(let x=x0;x<=x1;x+=dx){ const X=SX(x),Y=SY(ground(x))+2; x===x0?cx.moveTo(X,Y):cx.lineTo(X,Y); } cx.stroke();
+  cx.lineWidth=2; cx.lineCap='round';
+  for(let k=Math.floor(x0/.23);k*.23<=x1;k++){ const r=Math.abs(Math.sin(k*91.7))%1, x=k*.23+r*.1, X=SX(x), Y=SY(ground(x));
+    cx.strokeStyle=C.grass; cx.beginPath(); cx.moveTo(X-4,Y-1); cx.lineTo(X-6,Y-4-r*6); cx.moveTo(X,Y-1); cx.lineTo(X+1,Y-6-r*7); cx.moveTo(X+4,Y-1); cx.lineTo(X+7,Y-3-r*5); cx.stroke();
+    cx.fillStyle='rgba(255,255,255,.13)'; cx.beginPath(); cx.ellipse(X+9,Y+15+r*40,2+r*4,1.5+r*2.5,0,0,7); cx.fill(); }
+  cx.font='11px system-ui'; cx.textAlign='center';
+  for(let m=Math.floor(x0);m<=x1;m++){ if(m<0) continue; const X=SX(m), Y=SY(ground(m));
+    cx.fillStyle='rgba(255,255,255,.55)'; cx.fillRect(X-1,Y+8,2,m%5?6:11); if(m%(scale<80?2:1)===0) cx.fillText(m+' m',X,Y+32); }
+  if(record>.5){ const X=SX(record), Y=SY(ground(record)); cx.strokeStyle=C.ink; cx.lineWidth=2; cx.beginPath(); cx.moveTo(X,Y); cx.lineTo(X,Y-70); cx.stroke(); cx.fillStyle=C.acc; cx.beginPath(); cx.moveTo(X,Y-70); cx.lineTo(X+24,Y-62); cx.lineTo(X,Y-54); cx.fill(); }
+  for(let i=herd.length-1;i>0;i--) ghost(herd[i],SX,SY,scale);
+  hero(L,SX,SY,scale);
+}
+function ghost(c,SX,SY,scale){
+  const x=c.x,y=c.y; if(SX(x[0])<-150||SX(x[0])>cw+150) return;
+  cx.strokeStyle=C.ghost; cx.lineWidth=Math.max(3,scale*.055); cx.lineCap='round';
+  cx.globalAlpha=c.alive?.5:.22; cx.beginPath();
+  for(const e of c.body.skel){ cx.moveTo(SX(x[e.a]),SY(y[e.a])); cx.lineTo(SX(x[e.b]),SY(y[e.b])); }
+  cx.stroke(); cx.globalAlpha=1;
+}
+/* Looks: [body, shade, belly, far limbs, extra] */
+const SKIN={walker:['#ffb340','#e8852d','#ffe0a3','#c2641f','#3d7ea6'],
+  ostrich:['#4a3f55','#2f2838','#f3ead9','#c98878','#f2b09c'],
+  dog:['#d99a55','#a86c33','#f6dfbd','#8d5a2c','#c8334d'],
+  insect:['#4fae6a','#2f7d4a','#c8ec9a','#24603a','#ffd23f']};
+const look=c=>SKIN[bodyName]?bodyName:c.body.upright?'walker':c.body.types>2?'insect':'dog';
+const outline=()=>theme==='dark'?'#05070d':'#2a2230';
+/* a tapered limb from (ax,ay) to (bx,by) in screen pixels */
+function capsule(ax,ay,bx,by,ra,rb,col){
+  const a=Math.atan2(by-ay,bx-ax);
+  cx.beginPath(); cx.arc(ax,ay,ra,a+Math.PI/2,a-Math.PI/2); cx.arc(bx,by,rb,a-Math.PI/2,a+Math.PI/2); cx.closePath();
+  cx.fillStyle=col; cx.strokeStyle=outline(); cx.lineWidth=2; cx.stroke(); cx.fill();
+}
+function blob(x,y,rx,ry,rot,col){
+  cx.beginPath(); cx.ellipse(x,y,rx,ry,rot,0,7); cx.fillStyle=col; cx.strokeStyle=outline(); cx.lineWidth=2; cx.stroke(); cx.fill();
+}
+function dot(x,y,r,col){ cx.beginPath(); cx.arc(x,y,r,0,7); cx.fillStyle=col; cx.fill(); }
+function eye(x,y,r,alive){
+  if(!alive){ cx.strokeStyle=outline(); cx.lineWidth=2; cx.beginPath();
+    cx.moveTo(x-r*.7,y-r*.7); cx.lineTo(x+r*.7,y+r*.7); cx.moveTo(x+r*.7,y-r*.7); cx.lineTo(x-r*.7,y+r*.7); cx.stroke(); return; }
+  blob(x,y,r,r,0,'#fff'); dot(x+r*.3,y,r*.55,'#14182a'); dot(x+r*.45,y-r*.22,r*.18,'#fff');
+}
+function shadow(c,SX,SY,scale){
+  const x=Sim.coreX(c), half=(c.body.upright?.34:c.body.spec.torso*.55+.22)*scale;
+  const lift=Math.max(0,Sim.coreY(c)-ground(x)-c.body.hipY);
+  cx.fillStyle='rgba(20,14,30,.24)'; cx.beginPath();
+  cx.ellipse(SX(x),SY(ground(x))+3,half/(1+lift*2),6/(1+lift),0,0,7); cx.fill();
+}
+function hero(c,SX,SY,scale){
+  const b=c.body, kind=look(c), [main,shade,belly,farCol,extra]=SKIN[kind], u=scale;
+  const P=i=>[SX(c.x[i]),SY(c.y[i])];
+  const seg=(i,j,ri,rj,col)=>{ const [ax,ay]=P(i),[bx,by]=P(j); capsule(ax,ay,bx,by,ri*u,rj*u,col); };
+  shadow(c,SX,SY,scale);
+  function leg(l,near){
+    const col=near?(kind==='ostrich'?extra:kind==='walker'?extra:main):farCol;
+    const hip=b.M[l.j[0]].p, knee=l.knee, end=b.M[l.j[1]].c;
+    if(b.upright){
+      const [heel,toe]=l.feet, bird=kind==='ostrich';
+      seg(hip,knee,bird?.06:.075,bird?.036:.055,bird?(near?main:shade):col);
+      seg(knee,end,bird?.032:.055,bird?.026:.04,col);
+      const [ax,ay]=P(end),[tx,ty]=P(toe),[hx,hy]=P(heel);
+      if(bird){ for(const [fx,fy] of [[tx,ty],[tx-u*.07,ty],[hx+u*.06,hy]]) capsule(ax,ay,fx,fy,u*.022,u*.012,col); }
+      else {                                   /* a shoe around heel, ankle and toe */
+        cx.beginPath(); cx.moveTo(hx-u*.03,hy+u*.02); cx.lineTo(ax-u*.04,ay-u*.04); cx.quadraticCurveTo(ax+u*.05,ay-u*.05,ax+u*.08,ay);
+        cx.quadraticCurveTo(tx+u*.06,ty-u*.07,tx+u*.04,ty+u*.02); cx.closePath();
+        cx.fillStyle=near?'#e8552d':'#9c3a22'; cx.strokeStyle=outline(); cx.lineWidth=2; cx.stroke(); cx.fill();
+        cx.strokeStyle='#fff'; cx.beginPath(); cx.moveTo(hx-u*.02,hy+u*.008); cx.lineTo(tx+u*.035,ty+u*.008); cx.stroke();
+      }
+    } else if(kind==='insect'){
+      seg(hip,knee,.04,.022,col); seg(knee,end,.024,.008,col);
+      const [ex,ey]=P(end); cx.strokeStyle=outline(); cx.lineWidth=2; cx.beginPath(); cx.moveTo(ex-u*.04,ey+u*.03); cx.lineTo(ex,ey); cx.lineTo(ex+u*.05,ey+u*.025); cx.stroke();
+    } else {
+      seg(hip,knee,.082,.045,col); seg(knee,end,.044,.03,col);
+      const [ex,ey]=P(end); blob(ex+u*.025,ey+u*.005,u*.062,u*.038,0,near?belly:shade);
+    }
+    const [kx,ky]=P(knee); dot(kx,ky,u*.017,near?'rgba(255,255,255,.75)':'rgba(255,255,255,.3)');
+  }
+  for(const l of b.legs) if(l.side===1) leg(l,false);
+
+  if(kind==='walker'){
+    const [hip,top]=b.ref, [hx,hy]=P(hip), [tx,ty]=P(top);
+    const dx=tx-hx, dy=ty-hy, len=Math.hypot(dx,dy)||1, ux=dx/len, uy=dy/len;
+    const sx=hx+dx*.68, sy=hy+dy*.68;                       /* shoulder */
+    const swing=c.legs.length>1?Math.max(-.8,Math.min(.8,(c.x[b.legs[1].feet[1]]-c.x[b.legs[0].feet[1]])*1.1)):0;
+    const arm=(a,col)=>{ const down=Math.atan2(-uy,-ux)-a, ex=sx+Math.cos(down)*u*.2, ey=sy+Math.sin(down)*u*.2,
+      mx=ex+Math.cos(down-.7)*u*.18, my=ey+Math.sin(down-.7)*u*.18;
+      capsule(sx,sy,ex,ey,u*.048,u*.035,col); capsule(ex,ey,mx,my,u*.035,u*.028,col); dot(mx,my,u*.038,'#ffd9b0'); };
+    arm(-swing,shade);
+    capsule(hx,hy,hx+dx*.74,hy+dy*.74,u*.11,u*.15,main);      /* shirt */
+    capsule(hx,hy,hx+dx*.13,hy+dy*.13,u*.11,u*.115,extra);    /* shorts */
+    arm(swing,main);
+    capsule(hx+dx*.76,hy+dy*.76,tx,ty,u*.045,u*.045,'#ffd9b0');
+    blob(tx,ty,u*.16,u*.165,0,'#ffd9b0');
+    cx.beginPath(); cx.arc(tx,ty,u*.165,Math.PI*.93,Math.PI*1.9); cx.quadraticCurveTo(tx+u*.02,ty-u*.06,tx-u*.16,ty+u*.03);
+    cx.fillStyle='#6b3f2a'; cx.fill();
+    eye(tx+u*.065,ty-u*.01,u*.042,c.alive); dot(tx+u*.16,ty+u*.035,u*.024,'#f0b488');
+    cx.strokeStyle=outline(); cx.lineWidth=2; cx.beginPath(); cx.arc(tx+u*.07,ty+u*.055,u*.045,.3,Math.PI-.5); cx.stroke();
+  } else if(kind==='ostrich'){
+    const [hip,top]=b.ref, [hx,hy]=P(hip), [tx,ty]=P(top);
+    const lean=Math.atan2(tx-hx,hy-ty), bx=hx+(tx-hx)*.14, by=hy+(ty-hy)*.14;
+    for(let i=0;i<4;i++){ const a=Math.PI+.15+i*.22+lean+Math.sin(c.t*6+i)*.05;       /* tail */
+      blob(bx+Math.cos(a)*u*.27,by+Math.sin(a)*u*.2,u*.14,u*.048,a,i%2?belly:shade); }
+    const nx=bx+u*.14, ny=by-u*.07;
+    cx.lineCap='round'; cx.beginPath(); cx.moveTo(nx,ny); cx.bezierCurveTo(nx+u*.2,ny-u*.06,tx-u*.14,ty+u*.18,tx,ty);
+    cx.strokeStyle=outline(); cx.lineWidth=u*.085+3; cx.stroke(); cx.strokeStyle=extra; cx.lineWidth=u*.085; cx.stroke();
+    blob(bx,by,u*.25,u*.18,lean*.6-.12,main);
+    blob(bx-u*.04,by+u*.015,u*.16,u*.095,lean*.6+.2,shade);                       /* wing */
+    cx.strokeStyle=belly; cx.lineWidth=2; for(let i=0;i<3;i++){ cx.beginPath(); cx.arc(bx-u*(.1-i*.07),by+u*.035,u*.05,.5,2.4); cx.stroke(); }
+    cx.beginPath(); cx.moveTo(tx+u*.06,ty-u*.035); cx.lineTo(tx+u*.24,ty+u*.025); cx.lineTo(tx+u*.06,ty+u*.055); cx.closePath();
+    cx.fillStyle='#f0a330'; cx.strokeStyle=outline(); cx.lineWidth=2; cx.stroke(); cx.fill();
+    blob(tx,ty,u*.1,u*.092,0,extra);
+    cx.strokeStyle=shade; cx.lineWidth=2; for(let i=-1;i<2;i++){ cx.beginPath(); cx.moveTo(tx-u*.02+i*u*.03,ty-u*.085); cx.lineTo(tx-u*.05+i*u*.05,ty-u*.15); cx.stroke(); }
+    eye(tx+u*.03,ty-u*.02,u*.04,c.alive);
+  } else if(kind==='dog'){
+    const [r0,r1]=b.ref, [ax,ay]=P(r0), [bx,by]=P(r1), head=b.core[b.core.length-1], [hx,hy]=P(head);
+    const wag=Math.sin(c.t*11)*u*.07;
+    cx.lineCap='round'; cx.beginPath(); cx.moveTo(ax-u*.06,ay-u*.07); cx.quadraticCurveTo(ax-u*.28,ay-u*.12,ax-u*.25+wag,ay-u*.36);
+    cx.strokeStyle=outline(); cx.lineWidth=u*.07+3; cx.stroke(); cx.strokeStyle=main; cx.lineWidth=u*.07; cx.stroke();
+    capsule(ax,ay-u*.05,bx,by-u*.05,u*.155,u*.185,main);
+    capsule(ax+u*.05,ay+u*.035,bx-u*.03,by+u*.035,u*.055,u*.07,belly);
+    blob(ax+(bx-ax)*.3,ay+(by-ay)*.3-u*.11,u*.14,u*.085,.1,shade);             /* saddle patch */
+    capsule(bx,by-u*.08,hx,hy,u*.1,u*.085,main);
+    cx.strokeStyle=extra; cx.lineWidth=u*.045; cx.beginPath(); cx.moveTo(bx+(hx-bx)*.3-u*.02,by+(hy-by)*.3-u*.14); cx.lineTo(bx+(hx-bx)*.6+u*.05,by+(hy-by)*.6+u*.03); cx.stroke();
+    blob(hx,hy,u*.135,u*.125,0,main);
+    capsule(hx+u*.06,hy+u*.04,hx+u*.19,hy+u*.05,u*.07,u*.05,belly);
+    blob(hx+u*.235,hy+u*.025,u*.032,u*.027,0,'#2a1c1c');
+    cx.strokeStyle=outline(); cx.lineWidth=2; cx.beginPath(); cx.moveTo(hx+u*.09,hy+u*.085); cx.quadraticCurveTo(hx+u*.15,hy+u*.11,hx+u*.2,hy+u*.08); cx.stroke();
+    eye(hx+u*.045,hy-u*.035,u*.037,c.alive);
+    blob(hx-u*.085,hy-u*.02+wag*.15,u*.055,u*.12,.45,shade);                     /* floppy ear */
+  } else {
+    const hips=b.legs.filter(l=>l.side===0).map(l=>b.M[l.j[0]].p), head=b.core[b.core.length-1], [hx,hy]=P(head);
+    cx.strokeStyle=outline(); cx.lineWidth=2.5; cx.lineCap='round';
+    for(const [d,l] of [[.05,.3],[.15,.26]]){ const w=Math.sin(c.t*5+d*20)*u*.03, ex=hx+u*(d+.16), ey=hy-u*l+w;
+      cx.beginPath(); cx.moveTo(hx+u*.03,hy-u*.08); cx.quadraticCurveTo(hx+u*d,hy-u*(l+.04),ex,ey); cx.stroke(); dot(ex,ey,u*.022,extra); }
+    const [fx,fy]=P(hips[hips.length-1]); capsule(fx,fy-u*.03,hx,hy,u*.07,u*.08,shade);
+    hips.forEach((h,i)=>{ const [x,y]=P(h), span=b.spec.torso/(hips.length-1)*u, a=P(hips[0]), z=P(hips[hips.length-1]), rot=Math.atan2(z[1]-a[1],z[0]-a[0]);
+      blob(x,y-u*.06,Math.max(u*.16,span*.6),u*(i?.17:.19),rot,main);
+      blob(x-u*.02,y-u*.125,u*.1,u*.05,rot,belly); dot(x+u*.05,y-u*.04,u*.028,shade); dot(x-u*.07,y-u*.01,u*.02,shade); });
+    blob(hx,hy,u*.14,u*.13,0,main);
+    eye(hx+u*.055,hy-u*.025,u*.06,c.alive);
+    cx.strokeStyle=outline(); cx.lineWidth=2.5; cx.beginPath(); cx.moveTo(hx+u*.11,hy+u*.07); cx.quadraticCurveTo(hx+u*.2,hy+u*.08,hx+u*.17,hy+u*.15); cx.stroke();
+  }
+  for(const l of b.legs) if(l.side===0) leg(l,true);
+  const hi=b.upright?b.ref[1]:b.core[b.core.length-1], [X,Y0]=P(hi), Y=Y0-u*(kind==='insect'?.34:.2);
+  cx.fillStyle=C.acc; cx.beginPath(); cx.moveTo(X,Y-4); cx.lineTo(X-6,Y-13); cx.lineTo(X+6,Y-13); cx.fill();
+}
+function drawHud(){
+  const L=leader(); if(!L) return;
+  const alive=herd.reduce((a,c)=>a+(c.alive?1:0),0);
+  $('hud').innerHTML=`<span class="pill">${t('gen')} <b id="hGen">${gtop}</b></span><span class="pill">${t('dist')} <b id="hDist">${L.dist.toFixed(1)}</b> m</span><span class="pill">${t('rec')} <b id="hRec">${record.toFixed(1)}</b> m</span><span class="pill">${t('steps')} <b id="hSteps">${L.legs.reduce((a,l)=>a+l.steps,0)}</b></span><span class="pill">${alive}/${herd.length} ${t('alive')}</span><span class="pill">${L.t.toFixed(1)} s</span>`;
+}
+function drawGait(){
+  const c=$('gait'), [w,h]=fit(c), g=c.getContext('2d'); g.clearRect(0,0,w,h);
+  const L=leader(); if(!L) return; const n=L.legs.length, rh=h/n;
+  const k=(w-30)/360;
+  for(let i=0;i<n;i++){
+    g.fillStyle=C.mut; g.font=`${Math.min(11,rh)}px system-ui`; g.textBaseline='middle';
+    g.fillText((i%2?'R':'L')+(n>2?(i>>1)+1:''),2,i*rh+rh/2);
+    g.fillStyle=i%2?C.acc2:C.acc;
+    for(let j=0;j<gaitLog.length;j++) if(gaitLog[j]>>i&1) g.fillRect(28+j*k,i*rh+1,k+.6,rh-2);
+  }
+}
+function drawChart(){
+  const c=$('chart'), [w,h]=fit(c), g=c.getContext('2d'); g.clearRect(0,0,w,h);
+  g.font='11px system-ui';
+  if(!hist.length){ g.fillStyle=C.mut; g.textAlign='center'; g.fillText(t('noData'),w/2,h/2); g.textAlign='left'; return; }
+  const max=Math.max(2,...hist.map(p=>p[0]))*1.1, l=30, b=16;
+  const X=i=>l+(w-l-6)*(hist.length<2?1:i/(hist.length-1)), Y=v=>(h-b)-(h-b-8)*Math.max(0,v)/max;
+  const st=max>30?10:max>12?5:max>5?2:1;
+  g.strokeStyle=C.line; g.fillStyle=C.mut; g.lineWidth=1;
+  for(let v=0;v<=max;v+=st){ g.beginPath(); g.moveTo(l,Y(v)); g.lineTo(w,Y(v)); g.stroke(); g.fillText(v+' m',2,Y(v)+4); }
+  g.fillText(t('gen')+' '+gtop,w-60,h-3);
+  for(const [k,col] of [[1,C.acc2],[0,C.acc]]){ g.strokeStyle=col; g.lineWidth=2; g.beginPath(); hist.forEach((p,i)=>i?g.lineTo(X(i),Y(p[k])):g.moveTo(X(i),Y(p[k]))); if(hist.length===1) g.lineTo(X(0)-4,Y(hist[0][k])); g.stroke(); }
+}
+
+/* ---------- the leader's network ---------- */
+let watchLeg=0;
+const POS='47,129,237', NEG='232,113,45';
+function inputNames(){
+  const b=herd[0].body, joints=t(b.upright?'jUp':'jFlat'), names=t('iN').slice();
+  for(let k=0;k<b.jpl;k++) names.push(joints[k]+' '+t('own'), joints[k]+' · '+t('mate'));
+  return {names,joints};
+}
+function legButtons(){
+  const b=herd[0].body, n=b.legs.length;
+  watchLeg=Math.min(watchLeg,n-1);
+  const key=n+lang;
+  if($('legs').dataset.key!==key){
+    $('legs').dataset.key=key; $('legs').innerHTML='';
+    for(let i=0;i<n;i++){ const e=document.createElement('button');
+      e.textContent=(n>2?t('pair')+' '+((i>>1)+1)+' · ':'')+t(i%2?'legR':'legL');
+      e.onclick=()=>{ watchLeg=i; legButtons(); drawBrain(); }; $('legs').appendChild(e); }
+  }
+  [...$('legs').children].forEach((e,i)=>e.setAttribute('aria-pressed',i===watchLeg));
+}
+function drawBrain(){
+  const L=herd[0]; if(!L) return; legButtons();
+  const c=$('brain'), [w,h]=fit(c), g=c.getContext('2d'); g.clearRect(0,0,w,h);
+  const tr=L.trace&&L.trace[watchLeg]; if(!tr) return;
+  const {names,joints}=inputNames(), b=L.body, nIn=b.nIn, nOut=b.jpl;
+  const xi=w<430?136:190, xo=w-(w<430?76:110), top=24;
+  const yi=i=>top+(h-top-8)*(i+.5)/nIn, yo=k=>top+(h-top-8)*(k+.5)/nOut;
+  for(let k=0;k<nOut;k++) for(let i=0;i<nIn;i++){
+    const wt=L.genes[tr.base+k*nIn+i], now=wt*tr.in[i];
+    g.strokeStyle=`rgba(${now>=0?POS:NEG},${Math.min(.95,.07+Math.abs(now)*2.2)})`;
+    g.lineWidth=.4+Math.min(6,Math.abs(wt)*9);
+    g.beginPath(); g.moveTo(xi,yi(i)); g.bezierCurveTo((xi+xo)/2,yi(i),(xi+xo)/2,yo(k),xo,yo(k)); g.stroke();
+  }
+  const node=(x,y,v,r)=>{ g.fillStyle=C.panel; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+    g.fillStyle=`rgba(${v>=0?POS:NEG},${Math.min(1,Math.abs(v))})`; g.fill(); g.strokeStyle=C.mut; g.lineWidth=1; g.stroke(); };
+  g.textBaseline='middle'; g.font='11px system-ui';
+  for(let i=0;i<nIn;i++){
+    node(xi,yi(i),tr.in[i],7);
+    g.fillStyle=C.ink; g.textAlign='right'; g.fillText(names[i],xi-44,yi(i));
+    g.fillStyle=C.mut; g.fillText(tr.in[i].toFixed(2),xi-11,yi(i));
+  }
+  for(let k=0;k<nOut;k++){
+    node(xo,yo(k),tr.out[k],14);
+    g.textAlign='left'; g.fillStyle=C.ink; g.font='bold 12px system-ui'; g.fillText(joints[k],xo+20,yo(k)-8);
+    g.fillStyle=C.mut; g.font='12px system-ui'; g.fillText(tr.out[k].toFixed(2),xo+20,yo(k)+8);
+  }
+  g.fillStyle=C.mut; g.font='bold 10px system-ui'; g.textAlign='right'; g.fillText(t('inputs'),xi+7,10);
+  g.textAlign='left'; g.fillText(t('outputs'),xo-14,10);
+  drawMatrix(L,tr,names,joints);
+}
+function drawMatrix(L,tr,names,joints){
+  const c=$('matrix'); if(!c.parentElement.open) return;
+  const nIn=L.body.nIn, nOut=joints.length, row=18;
+  c.style.height=(row*(nIn+1))+'px';
+  const [w]=fit(c), g=c.getContext('2d'); g.clearRect(0,0,w,row*(nIn+1));
+  const x0=w<430?124:160, cw2=(w-x0)/nOut;
+  g.font='11px system-ui'; g.textBaseline='middle';
+  joints.forEach((n,k)=>{ g.fillStyle=C.mut; g.textAlign='center'; g.fillText(n,x0+cw2*(k+.5),row/2); });
+  for(let i=0;i<nIn;i++){
+    g.textAlign='right'; g.fillStyle=C.ink; g.fillText(names[i],x0-6,row*(i+1.5));
+    for(let k=0;k<nOut;k++){ const v=L.genes[tr.base+k*nIn+i];
+      g.fillStyle=`rgba(${v>=0?POS:NEG},${Math.min(.85,Math.abs(v)*1.8)})`; g.fillRect(x0+cw2*k+1,row*(i+1)+1,cw2-2,row-2);
+      g.fillStyle=C.ink; g.textAlign='center'; g.fillText(v.toFixed(3),x0+cw2*(k+.5),row*(i+1.5));
+    }
+  }
+}
+
+/* ---------- main loop ---------- */
+let last=performance.now(), acc=0, hold=0, frame=0;
+function simStep(){
+  for(const c of herd) Sim.step(c);
+  const L=herd[0]; if(L&&!L.done){ let m=0; L.legs.forEach((l,i)=>{ if(l.contact) m|=1<<i; }); gaitLog.push(m); if(gaitLog.length>360) gaitLog.shift(); }
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(!paused&&herd.length){
+    acc+=dt*(speed||1)*60; const t0=performance.now();
+    while(acc>=1){ acc--; simStep(); if(performance.now()-t0>24){acc=0;break;} }
+    if(herd.every(c=>c.done)){
+      hold+=dt*(speed||1);
+      if(hold>.6){ hold=0;
+        if(speed===0){ if(gen&&!gen.preview) replayChampion(); else spawn(herd.map(c=>c.genes)); }
+        else if(pending){ if(!gen.preview) finishGeneration(); nextGeneration(); }
+        else request();
+      }
+    } else hold=0;
+  }
+  if(herd[0]) herd[0].watch=true;
+  draw(); if(frame++%4===0){ drawHud(); drawGait(); drawBrain(); }
+}
+
+/* ---------- UI ---------- */
+const SL=[['thigh',.25,.6,.01],['shin',.25,.65,.01],['torso',.4,1.5,.02],['foot',.16,.45,.01],['power',.6,1.6,.05],['pairs',2,3,1],['knee',-1,1,2]];
+let draft={...spec};
+function syncSliders(){ draft={...spec}; renderSliders(); }
+function renderSliders(){
+  $('sliders').innerHTML='';
+  for(const [k,a,b,s] of SL){
+    if(k==='foot'&&draft.kind!=='upright') continue;
+    if(k==='pairs'&&draft.kind!=='flat') continue;
+    let lo=a,hi=b;
+    if(k==='torso'){ if(draft.kind==='upright') hi=.9; else lo=.6; }
+    draft[k]=Math.min(hi,Math.max(lo,draft[k]));
+    const el=document.createElement('label'); el.className='s';
+    const fmt=v=>k==='knee'?(v>0?'>':'<'):k==='pairs'?v:(+v).toFixed(2);
+    el.innerHTML=`<span>${t(k)}</span><input type="range" min="${lo}" max="${hi}" step="${s}" value="${draft[k]}" data-k="${k}"><output>${fmt(draft[k])}</output>`;
+    el.querySelector('input').oninput=e=>{ draft[k]=+e.target.value; el.querySelector('output').textContent=fmt(draft[k]); };
+    $('sliders').appendChild(el);
+  }
+  document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===draft.kind));
+}
+function ui(){
+  document.documentElement.lang=lang; document.documentElement.dataset.theme=theme; colors();
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  $('lang').textContent=lang==='en'?'ES':'EN';
+  $('bodies').innerHTML=''; for(const k of Object.keys(Sim.PRESETS).concat(bodyName==='custom'?['custom']:[])){ const b=document.createElement('button'); b.textContent=t(k); b.dataset.body=k; b.setAttribute('aria-pressed',k===bodyName); b.onclick=()=>{ if(k!=='custom') setBody(k,Sim.PRESETS[k]); }; $('bodies').appendChild(b); }
+  $('terrains').innerHTML=''; for(const k of ['flat','up','down','stairs','bumps']){ const b=document.createElement('button'); b.textContent=t(k); b.dataset.terr=k; b.setAttribute('aria-pressed',k===terrType); b.onclick=()=>{ terrType=k; setTerrain(); }; $('terrains').appendChild(b); }
+  $('trained').disabled=!W[bodyName]; $('trained').style.opacity=W[bodyName]?1:.45; $('trained').title=W[bodyName]?'':t('sNoTr');
+  $('champ').setAttribute('aria-pressed',champOnly);
+  $('pause').textContent=paused?'▶':'⏸';
+  document.querySelectorAll('[data-sp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sp===speed));
+  $('status').textContent=paused?t('sPause'):speed===0?t('sTurbo'):t(statusKey);
+  $('pop').value=popN; $('popO').textContent=popN; $('levelO').textContent=Math.round(level*100)+'%';
+  renderSliders(); drawChart(); drawBrain();
+}
+$('lang').onclick=()=>{ lang=lang==='en'?'es':'en'; store.set('lang',lang); ui(); };
+$('theme').onclick=()=>{ theme=theme==='dark'?'light':'dark'; store.set('theme',theme); ui(); };
+$('pause').onclick=()=>{ paused=!paused; ui(); if(!paused) request(); };
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{
+  const was=speed; speed=+b.dataset.sp; paused=false;
+  if(speed===0){ if(gen&&!gen.preview) replayChampion(); else if(herd.length) spawn([herd[0].genes]); }
+  else if(was===0&&pending===null&&gen&&!gen.preview){ pending=gen; nextGeneration(); }
+  ui(); request();
+});
+$('scratch').onclick=()=>reset(false);
+$('trained').onclick=()=>reset(true);
+$('champ').onclick=()=>{ champOnly=!champOnly; if(champOnly) herd.length=Math.min(1,herd.length); else if(gen&&gen.pop&&speed!==0){ pending=gen; nextGeneration(); } ui(); };
+$('level').oninput=e=>{ level=e.target.value/100; $('levelO').textContent=e.target.value+'%'; };
+$('level').onchange=()=>{ if(terrType!=='flat') setTerrain(); };
+$('pop').oninput=e=>{ popN=+e.target.value; $('popO').textContent=popN; };
+document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{ draft={...Sim.PRESETS[b.dataset.kind==='upright'?'walker':'dog'],power:draft.power}; renderSliders(); });
+$('apply').onclick=()=>setBody('custom',draft);
+addEventListener('resize',()=>drawChart());
+
+makeWorker(); ui(); reset(true); requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>

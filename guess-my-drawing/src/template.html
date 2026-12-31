@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Copyright 2026 Eloi Egea (https://github.com/TheEgea). PolyForm Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 25 C10 5 18 30 27 7' fill='none' stroke='%23ff5d73' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Guess My Drawing</title>
+<style>
+:root{--bg:#fdf6e9;--dot:#e6d9bf;--card:#fffdf8;--ink:#23213a;--muted:#6d6888;--line:#23213a;--paper:#fff;--pen:#23213a;
+  --coral:#ff5d73;--sun:#ffc43d;--mint:#1fc7a0;--blue:#4c6fff;--shadow:5px 5px 0 #23213a}
+:root[data-theme=dark]{--bg:#15172a;--dot:#262a47;--card:#1f2239;--ink:#f3f0ff;--muted:#a7a3c6;--line:#8b87b5;--paper:#10121f;--pen:#fdfbff;--shadow:5px 5px 0 #080912}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.45 ui-rounded,"Nunito","SF Pro Rounded",system-ui,sans-serif;color:var(--ink);background:var(--bg) radial-gradient(var(--dot) 1.3px,transparent 1.6px) 0 0/22px 22px;min-height:100vh;padding:0 14px env(safe-area-inset-bottom)}
+.wrap{max-width:980px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 0 10px}
+h1{font-size:clamp(1.45rem,5vw,2.3rem);font-weight:900;letter-spacing:-.02em;line-height:1}
+h1 span{color:var(--coral);display:inline-block;transform:rotate(-3deg)}
+button{font:inherit;font-weight:800;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:8px 14px;cursor:pointer;box-shadow:3px 3px 0 var(--line);min-height:44px;touch-action:manipulation}
+button:active{transform:translate(3px,3px);box-shadow:none}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--coral);color:#23213a;font-size:1.15rem;padding:11px 26px}
+.top{display:flex;gap:8px}
+.modes{display:flex;gap:8px;margin-bottom:12px}
+.modes button[aria-pressed=true]{background:var(--sun);color:#23213a}
+main{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:2.5px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:14px}
+.prompt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:2.1rem}
+.prompt b{font-size:clamp(1.15rem,4.6vw,1.6rem)}
+.prompt em{font-style:normal;color:var(--coral)}
+#clock{font-variant-numeric:tabular-nums;font-weight:900;font-size:1.4rem}
+.timer{height:10px;border:2px solid var(--line);border-radius:9px;margin:6px 0 10px;overflow:hidden}
+.timer i{display:block;height:100%;width:100%;background:var(--mint);transform-origin:left}
+.timer.low i{background:var(--coral)}
+#bubble{min-height:3.1rem;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(1.1rem,4.4vw,1.45rem);font-weight:900;background:var(--blue);color:#fff;border-radius:16px;padding:6px 12px;margin-bottom:10px;position:relative}
+#bubble:after{content:"";position:absolute;bottom:-7px;left:34px;border:8px solid transparent;border-bottom:0;border-top-color:var(--blue)}
+#bubble.sure{background:var(--mint);color:#08261f}
+#bubble.sure:after{border-top-color:var(--mint)}
+.board{position:relative;width:100%;max-width:max(260px,calc(100vh - 290px));margin:0 auto;aspect-ratio:1}
+#pad{width:100%;height:100%;display:block;background:var(--paper);border:2.5px solid var(--line);border-radius:16px;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--card) 94%,transparent);border:2.5px solid var(--line);overflow:auto}
+.over[hidden]{display:none}
+.over>:first-child{margin-top:auto}.over>:last-child{margin-bottom:auto}
+.over h2{font-size:clamp(1.4rem,6vw,2.2rem);line-height:1.1}
+.gallery{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.gallery figure{width:76px;font-size:.72rem;font-weight:700}
+.gallery svg{width:76px;height:76px;background:var(--paper);border:2px solid var(--line);border-radius:10px;display:block}
+.gallery figure.ok svg{border-color:var(--mint);border-width:4px}
+.tools{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+aside{display:flex;flex-direction:column;gap:16px}
+h3{font-size:.95rem;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:8.6em 1fr 3.2em;gap:8px;align-items:center;font-size:.92rem;font-weight:700;margin:5px 0}
+.bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar div{height:14px;border-radius:8px;background:var(--dot);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .18s}
+.bar.target i{background:var(--mint)}.bar.target span{color:var(--mint)}
+.bar small{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.eyes{display:flex;gap:12px;align-items:center}
+#seen{width:96px;height:96px;flex:none;image-rendering:pixelated;border:2px solid var(--line);border-radius:8px;background:#000}
+.note{color:var(--muted);font-size:.86rem}
+#score{font-size:2rem;font-weight:900}
+details{margin:22px 0}
+summary{font-weight:900;cursor:pointer;min-height:32px}
+details p{margin:8px 0}
+.card h2{font-size:1.25rem;margin-bottom:6px}
+#inside{margin-top:22px}
+#inside h3{margin:16px 0 6px}
+#timeline{display:block;width:100%;height:200px}
+.layer h3{margin-bottom:2px!important}
+.maps{display:flex;flex-wrap:wrap;gap:6px}
+.maps figure{margin:0;font-size:.7rem;color:var(--muted);text-align:center}
+.maps canvas,.layer>canvas{display:block;image-rendering:pixelated;border:1.5px solid var(--line);border-radius:6px;background:#000}
+.maps canvas{width:78px;height:78px}
+.layer>canvas{width:100%;height:auto;max-width:640px}
+.classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 14px;font-size:.88rem;margin-top:8px}
+.classes div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--dot)}
+footer{padding:6px 0 26px;font-size:.84rem;color:var(--muted)}
+a{color:inherit}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
+@media (max-width:760px){.gallery{gap:6px}.gallery figure{width:62px}.gallery svg{width:62px;height:62px}main{grid-template-columns:minmax(0,1fr)}.board{max-width:max(260px,calc(100vh - 270px))}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 data-t="title"></h1>
+  <div class="top"><button id="lang"></button><button id="theme">◐</button></div>
+</header>
+<nav class="modes">
+  <button data-mode="game" data-t="challenge" aria-pressed="true"></button>
+  <button data-mode="free" data-t="free" aria-pressed="false"></button>
+</nav>
+<main>
+  <section class="card">
+    <div class="prompt"><b id="word"></b><span id="clock"></span></div>
+    <div class="timer" id="timer"><i></i></div>
+    <div id="bubble" role="status" aria-live="polite"></div>
+    <div class="board">
+      <canvas id="pad"></canvas>
+      <div class="over" id="over"></div>
+    </div>
+    <div class="tools">
+      <button id="undo" data-t="undo"></button>
+      <button id="clear" data-t="clear"></button>
+      <button id="skip" data-t="skip"></button>
+    </div>
+  </section>
+  <aside>
+    <div class="card"><h3 data-t="guesses"></h3><div id="bars"></div></div>
+    <div class="card eyes"><canvas id="seen" width="48" height="48"></canvas>
+      <div><h3 data-t="seen"></h3><p class="note" data-t="seenNote"></p><p class="note" id="ms"></p></div></div>
+    <div class="card" id="scorecard"><h3 data-t="score"></h3><div id="score">0</div><p class="note" id="round"></p></div>
+  </aside>
+</main>
+<section class="card" id="inside">
+  <h2 data-t="insideT"></h2>
+  <p class="note" data-t="insideN"></p>
+  <h3 data-t="timeT"></h3>
+  <canvas id="timeline" role="img"></canvas>
+  <p class="note" data-t="timeN"></p>
+  <div id="layers"></div>
+</section>
+<details>
+  <summary data-t="how"></summary>
+  <p id="howText"></p>
+  <div class="classes" id="classes"></div>
+</details>
+<footer id="credit"></footer>
+</div>
+<canvas id="confetti"></canvas>
+
+<script type="application/json" id="model">__MODEL__</script>
+<script type="application/json" id="examples">__EXAMPLES__</script>
+<script id="netsrc">__NET__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const MODEL = JSON.parse($("model").textContent);
+const EXAMPLES = JSON.parse($("examples").textContent);
+const net = createNet(MODEL);
+const N = MODEL.classes.length;
+const ROUNDS = 6, SECONDS = 20, WIN_P = 0.3;
+
+// one entry per class, in model order: "English|Spanish"
+const NAMES = `a cat|un gato
+a dog|un perro
+a house|una casa
+a bicycle|una bicicleta
+a car|un coche
+a tree|un árbol
+a flower|una flor
+the sun|el sol
+the moon|la luna
+a star|una estrella
+a cloud|una nube
+a rainbow|un arcoíris
+lightning|un rayo
+an umbrella|un paraguas
+a fish|un pez
+a bird|un pájaro
+a butterfly|una mariposa
+a snail|un caracol
+a spider|una araña
+an elephant|un elefante
+a rabbit|un conejo
+an apple|una manzana
+a banana|un plátano
+a pizza|una pizza
+an ice cream|un helado
+a donut|un dónut
+a mushroom|una seta
+a cactus|un cactus
+an airplane|un avión
+a sailboat|un velero
+a clock|un reloj
+an eye|un ojo
+a face|una cara
+a hand|una mano
+a key|una llave
+a chair|una silla
+a table|una mesa
+a cup|una taza
+a guitar|una guitarra
+a crown|una corona
+an envelope|un sobre
+scissors|unas tijeras
+glasses|unas gafas
+a light bulb|una bombilla
+a ladder|una escalera
+a hat|un sombrero
+a book|un libro
+trousers|unos pantalones
+a T-shirt|una camiseta
+a snowman|un muñeco de nieve`.split("\n").map(l => l.split("|"));
+
+const pct = v => Math.round(v * 100) + "%";
+const STATS = MODEL.stats;
+const T = {
+  en: {
+    doc: "Guess My Drawing", title: "Guess my <span>drawing</span>", challenge: "Challenge", free: "Free draw",
+    undo: "Undo", clear: "Clear", skip: "Skip word", guesses: "The network's guesses", seen: "What it sees",
+    seenNote: "Your drawing, shrunk to 48×48 pixels.", score: "Score", how: "How does it work?",
+    draw: "Draw", anything: "Draw anything", waiting: "I'm watching… start drawing", more: "Keep going…",
+    hmm: "Hmm, not sure yet…", maybe: "Is it {x}?", sure: "I see {x}!",
+    go: "Go!", intro: "{n} drawings, {s} seconds each. Draw until the network gets it.", play: "Play",
+    round: "Round {i} of {n}", ready: "Your word is", got: "Got it: {x}!", timeout: "Time's up!",
+    skipped: "Skipped", was: "It was {x}.", points: "+{p} points", others: "How other people drew it",
+    next: "Next word", results: "See results", final: "{k} of {n} guessed", again: "Play again",
+    think: "Last inference: {ms} ms, in your browser.",
+    insideT: "Inside the network", insideN: "These are the real numbers the network computed for your drawing, updated while you draw. Black is silent, red to yellow is more active.",
+    insideWait: "Start drawing", timeT: "How its opinion changes", timeN: "Probability of its five current favourites, from your first line to now.",
+    convT: "Block {i}", convN: "The {k} most active of {n} filters, each a {s}×{s} map of where it fired.", filter: "filter",
+    layer1: "Closest to the drawing: your lines are still recognisable.", layer2: "Coarser: it combines strokes into corners and curves.",
+    layer3: "Coarser still: each square now covers a large part of the drawing.", layer4: "Only a 3×3 grid is left: more about what is there than exactly where.",
+    denseT: "Block {i}: summary", denseN: "{n} numbers that mix everything above; {on} are active. The final step turns them into the probabilities.", credit: "Trained on the <a href='https://github.com/googlecreativelab/quickdraw-dataset' target='_blank' rel='noopener noreferrer'>Quick, Draw! dataset</a> by Google, licensed under <a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' rel='noopener noreferrer'>CC BY 4.0</a>. Example drawings come from that dataset (re-rendered). Demo not affiliated with Google.",
+    howText: () => `A small convolutional neural network (${STATS.params.toLocaleString("en")} parameters, weights stored as 8-bit integers) trained on ${STATS.train_images.toLocaleString("en")} doodles. It runs entirely on your device and nothing you draw is sent anywhere. On ${STATS.test_images.toLocaleString("en")} finished drawings it had never seen, its first guess is right ${pct(STATS.int8.top1)} of the time and the answer is in its top three ${pct(STATS.int8.top3)} of the time. It only knows these ${N} things (first-guess accuracy of each):`,
+  },
+  es: {
+    doc: "Adivina mi dibujo", title: "Adivina mi <span>dibujo</span>", challenge: "Reto", free: "Dibujo libre",
+    undo: "Deshacer", clear: "Borrar", skip: "Saltar palabra", guesses: "Lo que cree la red", seen: "Lo que ve",
+    seenNote: "Tu dibujo, reducido a 48×48 píxeles.", score: "Puntos", how: "¿Cómo funciona?",
+    draw: "Dibuja", anything: "Dibuja lo que quieras", waiting: "Te miro… empieza a dibujar", more: "Sigue…",
+    hmm: "Mmm, aún no lo sé…", maybe: "¿Es {x}?", sure: "¡Veo {x}!",
+    go: "¡Ya!", intro: "{n} dibujos, {s} segundos cada uno. Dibuja hasta que la red lo acierte.", play: "Jugar",
+    round: "Ronda {i} de {n}", ready: "Tu palabra es", got: "¡Acertado: {x}!", timeout: "¡Tiempo!",
+    skipped: "Saltada", was: "Era {x}.", points: "+{p} puntos", others: "Así lo dibujaron otras personas",
+    next: "Siguiente palabra", results: "Ver resultado", final: "{k} de {n} acertados", again: "Otra partida",
+    think: "Última inferencia: {ms} ms, en tu navegador.",
+    insideT: "Dentro de la red", insideN: "Son los números reales que la red ha calculado para tu dibujo, actualizados mientras dibujas. Negro es apagado; de rojo a amarillo, más activo.",
+    insideWait: "Empieza a dibujar", timeT: "Cómo cambia de opinión", timeN: "Probabilidad de sus cinco favoritas actuales, desde tu primer trazo hasta ahora.",
+    convT: "Bloque {i}", convN: "Los {k} filtros más activos de {n}; cada uno es un mapa de {s}×{s} de dónde se ha activado.", filter: "filtro",
+    layer1: "Lo más cercano al dibujo: tus líneas aún se reconocen.", layer2: "Más grueso: combina trazos en esquinas y curvas.",
+    layer3: "Aún más grueso: cada cuadro abarca ya una buena parte del dibujo.", layer4: "Solo queda una rejilla de 3×3: importa más qué hay que dónde está exactamente.",
+    denseT: "Bloque {i}: resumen", denseN: "{n} números que mezclan todo lo anterior; {on} están activos. El último paso los convierte en las probabilidades.", credit: "Entrenado con el <a href='https://github.com/googlecreativelab/quickdraw-dataset' target='_blank' rel='noopener noreferrer'>dataset Quick, Draw!</a> de Google, con licencia <a href='https://creativecommons.org/licenses/by/4.0/deed.es' target='_blank' rel='noopener noreferrer'>CC BY 4.0</a>. Los dibujos de ejemplo salen de ese dataset (redibujados). Demo sin relación con Google.",
+    howText: () => `Una red neuronal convolucional pequeña (${STATS.params.toLocaleString("es")} parámetros, pesos guardados como enteros de 8 bits) entrenada con ${STATS.train_images.toLocaleString("es")} garabatos. Funciona entera en tu dispositivo y nada de lo que dibujas se envía a ningún sitio. Con ${STATS.test_images.toLocaleString("es")} dibujos terminados que no había visto, acierta a la primera el ${pct(STATS.int8.top1)} de las veces y la respuesta está entre sus tres primeras el ${pct(STATS.int8.top3)}. Solo conoce estas ${N} cosas (acierto a la primera de cada una):`,
+  },
+};
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+let lang = store.get("gmd-lang") === "es" ? "es" : "en";
+const t = (k, vars = {}) => T[lang][k].replace(/\{(\w+)\}/g, (_, v) => vars[v]);
+const name = c => NAMES[c][lang === "en" ? 0 : 1];
+const short = c => name(c).replace(/^(a|an|the|un|una|unos|unas|el|la) /, "");
+
+// ---------------------------------------------------------------- state
+let mode = "game", phase = "intro";   // intro | ready | play | done | final
+let strokes = [], active = null;      // points in 0..1 board units
+let probs = null, version = 0, sent = -1, busy = false, lastRun = 0;
+let words = [], round = 0, score = 0, results = [], deadline = 0, outcome = null;
+
+// ---------------------------------------------------------------- inference (worker, with fallback)
+let worker = null;
+try {
+  const glue = `;let net;onmessage=e=>{if(e.data.model){net=createNet(e.data.model);return}
+    const t0=performance.now(),img=net.rasterize(e.data.strokes),taps=[],p=net.softmax(net.forward(img,taps));
+    postMessage({p,img,taps,version:e.data.version,ms:performance.now()-t0})}`;
+  worker = new Worker(URL.createObjectURL(new Blob([$("netsrc").textContent + glue], { type: "text/javascript" })));
+  worker.postMessage({ model: MODEL });
+  worker.onmessage = e => received(e.data);
+  worker.onerror = () => { worker = null; busy = false; sent = -1; };
+} catch { worker = null; }
+
+function inkEnough() {
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0, len = 0;
+  for (const s of strokes) s.forEach(([x, y], i) => {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    if (i) len += Math.hypot(x - s[i - 1][0], y - s[i - 1][1]);
+  });
+  return Math.max(x1 - x0, y1 - y0) > 0.08 && len > 0.15;
+}
+
+// The rasteriser expects Quick, Draw! units (0..255): it never enlarges a box smaller than one unit.
+const datasetUnits = () => strokes.map(s => s.map(([x, y]) => [x * 255, y * 255]));
+
+function pump() {
+  if (busy || sent === version || performance.now() - lastRun < 120) return;
+  if (!inkEnough()) { sent = version; probs = null; showGuess(); drawSeen(null); return; }
+  busy = true; sent = version; lastRun = performance.now();
+  const msg = { strokes: datasetUnits(), version };
+  if (worker) worker.postMessage(msg);
+  else setTimeout(() => {
+    const t0 = performance.now(), img = net.rasterize(msg.strokes), taps = [], p = net.softmax(net.forward(img, taps));
+    received({ p, img, taps, version: msg.version, ms: performance.now() - t0 });
+  });
+}
+
+let resultVersion = -1, floor = 0;   // results older than `floor` belong to a discarded drawing
+function received(r) {
+  busy = false;
+  if (r.version < floor) return;
+  resultVersion = r.version; probs = r.p;
+  $("ms").textContent = t("think", { ms: Math.round(r.ms) });
+  $("ms").dataset.ms = r.ms;
+  drawSeen(r.img);
+  showGuess();
+  history.push(Array.from(r.p)); if (history.length > 400) history = history.filter((_, i) => i % 2);
+  seen = r; drawInside();
+  if (mode === "game" && phase === "play") {
+    const target = words[round], best = probs.indexOf(Math.max(...probs));
+    if (best === target && probs[target] >= WIN_P) finish("got");
+  }
+}
+
+// ---------------------------------------------------------------- board
+const pad = $("pad"), ctx = pad.getContext("2d");
+function resize() {
+  const s = Math.round(pad.clientWidth * (window.devicePixelRatio || 1));
+  if (s && pad.width !== s) pad.width = pad.height = s;
+  redraw();
+}
+function redraw() {
+  const s = pad.width;
+  ctx.clearRect(0, 0, s, s);
+  ctx.strokeStyle = ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--pen");
+  ctx.lineWidth = s * 0.014; ctx.lineCap = ctx.lineJoin = "round";
+  for (const st of strokes) {
+    ctx.beginPath();
+    if (st.length === 1) { ctx.arc(st[0][0] * s, st[0][1] * s, ctx.lineWidth / 2, 0, 7); ctx.fill(); continue; }
+    st.forEach(([x, y], i) => i ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s));
+    ctx.stroke();
+  }
+}
+const point = e => {
+  const r = pad.getBoundingClientRect(), b = pad.clientLeft;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  return [clamp((e.clientX - r.left - b) / pad.clientWidth), clamp((e.clientY - r.top - b) / pad.clientHeight)];
+};
+const canDraw = () => mode === "free" || phase === "play";
+pad.addEventListener("pointerdown", e => {
+  if (!canDraw() || active !== null || e.button > 0) return;
+  e.preventDefault();
+  active = e.pointerId;
+  try { pad.setPointerCapture(e.pointerId); } catch {}
+  strokes.push([point(e)]);
+  version++; redraw(); buttons();
+});
+pad.addEventListener("pointermove", e => {
+  if (e.pointerId !== active) return;
+  const events = e.getCoalescedEvents?.() ?? [];
+  const st = strokes[strokes.length - 1];
+  for (const ev of events.length ? events : [e]) {
+    const p = point(ev), q = st[st.length - 1];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.006) st.push(p);
+  }
+  version++; redraw();
+});
+function lift(e) { if (e.pointerId === active) active = null; }
+pad.addEventListener("pointerup", lift);
+pad.addEventListener("pointercancel", lift);
+pad.addEventListener("contextmenu", e => e.preventDefault());
+
+function wipe() {
+  strokes = []; active = null; probs = null; version++; sent = version; floor = version;
+  redraw(); drawSeen(null); showGuess(); buttons();
+  history = []; seen = null; drawInside();
+}
+$("clear").onclick = wipe;
+$("undo").onclick = () => {
+  strokes.pop(); active = null; version++; floor = version; probs = null;
+  redraw(); showGuess(); buttons();
+  seen = null; if (!strokes.length) history = []; drawInside();
+};
+$("skip").onclick = () => { if (mode === "game" && phase === "play") finish("skipped"); };
+
+// ---------------------------------------------------------------- read-outs
+function drawSeen(img) {
+  const c = $("seen").getContext("2d"), d = c.createImageData(48, 48);
+  for (let i = 0; i < 48 * 48; i++) {
+    const v = img ? img[i] * 255 : 0;
+    d.data.set([v, v, v, 255], i * 4);
+  }
+  c.putImageData(d, 0, 0);
+}
+function showGuess() {
+  const order = probs ? [...probs.keys()].sort((a, b) => probs[b] - probs[a]).slice(0, 5) : [];
+  const bars = $("bars");
+  if (!bars.children.length)
+    for (let i = 0; i < 5; i++) bars.insertAdjacentHTML("beforeend", '<div class="bar"><span></span><div><i></i></div><small></small></div>');
+  [...bars.children].forEach((row, i) => {
+    const c = order[i];
+    row.querySelector("span").textContent = c === undefined ? "—" : short(c);
+    row.querySelector("i").style.width = c === undefined ? "0" : probs[c] * 100 + "%";
+    row.querySelector("small").textContent = c === undefined ? "" : pct(probs[c]);
+    row.classList.toggle("target", mode === "game" && c === words[round] && c !== undefined);
+  });
+  let text = strokes.length ? t("more") : t("waiting"), sure = false;
+  if (probs) {
+    const p = probs[order[0]];
+    sure = p >= 0.6;
+    text = p < 0.2 ? t("hmm") : t(sure ? "sure" : "maybe", { x: name(order[0]) });
+  }
+  if (mode === "game" && phase === "done" && outcome.kind === "got") { text = t("sure", { x: name(words[round]) }); sure = true; }
+  if ($("bubble").textContent !== text) $("bubble").textContent = text;
+  $("bubble").classList.toggle("sure", sure);
+}
+function buttons() {
+  $("undo").disabled = $("clear").disabled = !canDraw() || !strokes.length;
+  $("skip").hidden = mode !== "game";
+  $("skip").disabled = phase !== "play";
+}
+
+// ---------------------------------------------------------------- inside the network
+let history = [], seen = null;
+const LINES = ["#ff5d73", "#4c6fff", "#1fc7a0", "#e0a100", "#9b5de5"];
+const SHOWN = 8;
+
+function drawTimeline() {
+  const c = $("timeline"), d = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
+  c.width = w * d; c.height = h * d;
+  const g = c.getContext("2d"); g.scale(d, d);
+  const css = getComputedStyle(document.documentElement), muted = css.getPropertyValue("--muted"), grid = css.getPropertyValue("--dot");
+  g.font = "12px system-ui"; g.textBaseline = "middle";
+  const right = w - 112, X = i => 34 + (right - 34) * (history.length < 2 ? 1 : i / (history.length - 1)), Y = v => h - 8 - (h - 18) * v;
+  for (const v of [0, 0.5, 1]) {
+    g.strokeStyle = grid; g.lineWidth = 1; g.beginPath(); g.moveTo(34, Y(v)); g.lineTo(right, Y(v)); g.stroke();
+    g.fillStyle = muted; g.fillText(pct(v), 0, Y(v));
+  }
+  if (!history.length) { g.fillStyle = muted; g.textAlign = "center"; g.fillText(t("insideWait"), (34 + right) / 2, h / 2 - 10); return; }
+  const last = history[history.length - 1];
+  const top = [...last.keys()].sort((a, b) => last[b] - last[a]).slice(0, 5);
+  const labels = top.map((k, i) => ({ k, i, y: Y(last[k]) }));
+  labels.forEach((l, i) => { if (i) l.y = Math.max(l.y, labels[i - 1].y + 14); });
+  for (let i = labels.length - 1, max = h - 6; i >= 0; i--, max -= 14) labels[i].y = Math.min(labels[i].y, max);
+  for (const { k, i, y } of labels.slice().reverse()) {
+    g.strokeStyle = g.fillStyle = LINES[i]; g.lineWidth = i ? 2 : 3.5; g.lineJoin = "round";
+    g.beginPath(); history.forEach((p, j) => j ? g.lineTo(X(j), Y(p[k])) : g.moveTo(X(j), Y(p[k]))); g.stroke();
+    g.beginPath(); g.arc(X(history.length - 1), Y(last[k]), 3, 0, 7); g.fill();
+    g.font = "bold 12px system-ui"; g.fillText(short(k), right + 9, y);
+  }
+}
+
+// black (silent) to yellow (strongly active)
+function paint(canvas, values, width, height, max) {
+  canvas.width = width; canvas.height = height;
+  const g = canvas.getContext("2d"), d = g.createImageData(width, height);
+  for (let i = 0; i < width * height; i++) {
+    const v = max > 0 ? Math.sqrt(Math.max(0, values[i] || 0) / max) : 0;
+    d.data.set([255 * Math.min(1, v * 1.5), 255 * v * v, 90 * v * (1 - v) * 2, 255], i * 4);
+  }
+  g.putImageData(d, 0, 0);
+}
+
+function drawInside() {
+  drawTimeline();
+  const box = $("layers");
+  if (!seen) { box.textContent = ""; return; }
+  box.textContent = "";
+  const head = (title, note) => {
+    const el = document.createElement("div"); el.className = "layer";
+    el.innerHTML = `<h3>${title}</h3><p class="note">${note}</p>`;
+    box.append(el); return el;
+  };
+  const vars = (tap) => ({ n: tap.channels, s: tap.side, k: Math.min(SHOWN, tap.channels) });
+  seen.taps.forEach((tap, li) => {
+    if (li === seen.taps.length - 1) {
+      const el = head(t("denseT", { i: li + 1 }), t("denseN", { n: tap.channels, on: tap.data.filter(v => v > 0).length }));
+      const c = document.createElement("canvas"), cols = 32;
+      paint(c, tap.data, cols, Math.ceil(tap.channels / cols), Math.max(...tap.data));
+      el.append(c); return;
+    }
+    const area = tap.side * tap.side;
+    const maps = Array.from({ length: tap.channels }, (_, i) => {
+      const data = tap.data.subarray(i * area, (i + 1) * area);
+      return { i, data, mean: data.reduce((a, b) => a + b, 0) / area };
+    }).sort((a, b) => b.mean - a.mean).slice(0, SHOWN);
+    const el = head(t("convT", { i: li + 1 }), `${t("layer" + (li + 1))} ${t("convN", vars(tap))}`);
+    const row = document.createElement("div"); row.className = "maps";
+    const max = Math.max(...tap.data);
+    for (const m of maps) {
+      const f = document.createElement("figure"), c = document.createElement("canvas");
+      paint(c, m.data, tap.side, tap.side, max);
+      f.append(c, `${t("filter")} ${m.i + 1}`); row.append(f);
+    }
+    el.append(row);
+  });
+}
+
+// ---------------------------------------------------------------- game
+function thumb(list, label, ok) {
+  const pts = list.flat();
+  if (!pts.length) return `<figure><svg viewBox="0 0 1 1"></svg><figcaption>${label}</figcaption></figure>`;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const side = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1e-3) * 1.16;
+  const cx = (x0 + Math.max(...xs)) / 2, cy = (y0 + Math.max(...ys)) / 2;
+  const lines = list.map(s => `<polyline points="${(s.length === 1 ? [s[0], s[0]] : s).join(" ")}"/>`).join("");
+  return `<figure class="${ok ? "ok" : ""}"><svg viewBox="${cx - side / 2} ${cy - side / 2} ${side} ${side}" fill="none" stroke="var(--pen)" stroke-width="${side / 45}" stroke-linecap="round" stroke-linejoin="round">${lines}</svg><figcaption>${label}</figcaption></figure>`;
+}
+
+function overlay() {
+  const o = $("over");
+  if (mode !== "game" || phase === "play") { o.hidden = true; return; }
+  o.hidden = false;
+  const word = words[round];
+  if (phase === "intro") {
+    o.innerHTML = `<h2>${t("challenge")}</h2><p>${t("intro", { n: ROUNDS, s: SECONDS })}</p><button class="primary" id="act">${t("play")}</button>`;
+    $("act").onclick = newGame;
+  } else if (phase === "ready") {
+    o.innerHTML = `<p>${t("round", { i: round + 1, n: ROUNDS })} · ${t("ready")}</p><h2>${name(word)}</h2><button class="primary" id="act">${t("go")}</button>`;
+    $("act").onclick = () => { phase = "play"; wipe(); deadline = performance.now() + SECONDS * 1000; render(); };
+  } else if (phase === "done") {
+    const got = outcome.kind === "got";
+    o.innerHTML = `<h2>${got ? t("got", { x: name(word) }) : t(outcome.kind)}</h2>
+      <p>${got ? t("points", { p: outcome.points }) : t("was", { x: name(word) })}</p>
+      <p class="note">${t("others")}</p><div class="gallery">${EXAMPLES[word].map(e => thumb(e, "")).join("")}</div>
+      <button class="primary" id="act">${t(round + 1 < ROUNDS ? "next" : "results")}</button>`;
+    $("act").onclick = () => {
+      if (round + 1 < ROUNDS) { round++; phase = "ready"; wipe(); } else phase = "final";
+      render();
+    };
+  } else {
+    o.innerHTML = `<h2>${t("final", { k: results.filter(r => r.ok).length, n: ROUNDS })}</h2><p>${score} · ${t("score")}</p>
+      <div class="gallery">${results.map(r => thumb(r.strokes, short(r.word), r.ok)).join("")}</div>
+      <button class="primary" id="act">${t("again")}</button>`;
+    $("act").onclick = newGame;
+  }
+}
+
+function newGame() {
+  const all = [...Array(N).keys()];
+  for (let i = N - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [all[i], all[j]] = [all[j], all[i]]; }
+  words = all.slice(0, ROUNDS); round = 0; score = 0; results = []; phase = "ready";
+  wipe(); render();
+}
+
+function finish(kind) {
+  const left = Math.max(0, (deadline - performance.now()) / 1000);
+  outcome = { kind, points: kind === "got" ? 100 + Math.round(left * 10) : 0 };
+  score += outcome.points;
+  results.push({ word: words[round], ok: kind === "got", strokes: strokes.map(s => s.slice()) });
+  phase = "done"; active = null; floor = version + 1;
+  if (kind === "got") party();
+  render();
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.title = t("doc");
+  document.querySelectorAll("[data-t]").forEach(el => el.innerHTML = t(el.dataset.t));
+  $("lang").textContent = lang === "en" ? "ES" : "EN";
+  $("lang").setAttribute("aria-label", lang === "en" ? "Cambiar a español" : "Switch to English");
+  $("theme").setAttribute("aria-label", lang === "en" ? "Light or dark theme" : "Tema claro u oscuro");
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  const playing = mode === "game" && (phase === "play" || phase === "done");
+  $("word").innerHTML = mode === "free" ? t("anything") : playing ? `${t("draw")} <em>${name(words[round])}</em>` : "";
+  $("timer").hidden = $("clock").hidden = mode !== "game";
+  $("scorecard").hidden = mode !== "game";
+  $("score").textContent = score;
+  $("round").textContent = words.length ? t("round", { i: round + 1, n: ROUNDS }) : "";
+  $("howText").textContent = T[lang].howText();
+  $("classes").innerHTML = [...Array(N).keys()].sort((a, b) => short(a).localeCompare(short(b), lang))
+    .map(c => `<div><span>${short(c)}</span><span class="note">${pct(STATS.per_class[c])}</span></div>`).join("");
+  $("credit").innerHTML = t("credit");
+  if ($("ms").dataset.ms) $("ms").textContent = t("think", { ms: Math.round($("ms").dataset.ms) });
+  overlay(); showGuess(); buttons(); resize(); clock(); drawInside();
+}
+
+function clock() {
+  if (mode !== "game") return;
+  let left = SECONDS;
+  if (phase === "play") left = Math.max(0, (deadline - performance.now()) / 1000);
+  else if (phase === "done" || phase === "final") return;
+  $("clock").textContent = Math.ceil(left) + " s";
+  $("timer").firstElementChild.style.transform = `scaleX(${left / SECONDS})`;
+  $("timer").classList.toggle("low", left < 6);
+  if (phase === "play" && left <= 0) finish("timeout");
+}
+
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  if (mode === b.dataset.mode) return;
+  mode = b.dataset.mode; phase = "intro"; words = []; score = 0; round = 0; results = [];
+  wipe(); render();
+});
+$("lang").onclick = () => { lang = lang === "en" ? "es" : "en"; store.set("gmd-lang", lang); render(); };
+
+// ---------------------------------------------------------------- theme
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const applyTheme = () => {
+  document.documentElement.dataset.theme = store.get("gmd-theme") || (dark.matches ? "dark" : "light");
+  redraw();
+};
+$("theme").onclick = () => {
+  store.set("gmd-theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  applyTheme();
+};
+dark.addEventListener("change", applyTheme);
+
+// ---------------------------------------------------------------- confetti
+function party() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = $("confetti"), g = c.getContext("2d");
+  c.width = innerWidth; c.height = innerHeight;
+  const bits = Array.from({ length: 140 }, () => ({
+    x: c.width / 2, y: c.height * 0.45, vx: (Math.random() - 0.5) * 15, vy: -Math.random() * 14 - 3,
+    a: Math.random() * 6, color: ["#ff5d73", "#ffc43d", "#1fc7a0", "#4c6fff"][Math.random() * 4 | 0],
+  }));
+  let frames = 0;
+  (function step() {
+    g.clearRect(0, 0, c.width, c.height);
+    if (++frames > 110) return;
+    for (const b of bits) {
+      b.x += b.vx; b.y += b.vy; b.vy += 0.4; b.vx *= 0.99; b.a += 0.2;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.color; g.fillRect(-5, -3, 10, 6); g.restore();
+    }
+    requestAnimationFrame(step);
+  })();
+}
+
+new ResizeObserver(resize).observe(pad);
+applyTheme();
+render();
+(function loop() { pump(); clock(); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
